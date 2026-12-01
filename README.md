@@ -68,3 +68,22 @@ O perfil (nível, XP, moedas, skins, estatísticas) é escrito em `localStorage`
 - Sem build, sem testes, sem linter: as alterações fazem-se à mão neste ficheiro.
 - O progresso é guardado no dispositivo e sincronizado; sem ligação, fica em fila e chega quando a rede voltar.
 - `three` 0.147 é de dezembro de 2022.
+
+## Cuidado: as Functions vivem dentro de cada deployment
+
+O `/api/*` (login, perfil, ranking) não é um serviço à parte: são Pages Functions
+que existem **dentro de cada deployment** do projeto `balaperdida`, ligadas ao
+namespace KV `DB` (`50cf4e4f0d9342e38263835336ce9c8a`). O código delas não está
+neste repositório, portanto um deploy daqui substitui o deployment inteiro e o
+`/api/*` passa a devolver o HTML do SPA. Aconteceu a 2026-12-01 e foi revertido.
+
+Reverter: dashboard → Workers & Pages → `balaperdida` → Deployments → ⋯ →
+**Rollback**, ou
+
+```bash
+curl -X POST -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+  "https://api.cloudflare.com/client/v4/accounts/<ACC>/pages/projects/balaperdida/deployments/<ID>/rollback"
+```
+
+O workflow inclui um passo de guarda que aborta o deploy quando não existe
+`functions/` nem `_worker.js` no repositório.
