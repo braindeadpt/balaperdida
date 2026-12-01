@@ -79,8 +79,9 @@ Testado com valores abusivos; o servidor não confia no cliente, mas é permissi
 
 Corpo sem `profile` válido (`{}` ou `{"profile":"x"}`) → **200 com perfil vazio por
 omissão** (`lvl:1, xp:0, coins:0, own:[], eq:"", banner:"", bown:[], stats:0`).
-Isto **apaga o progresso** e foi observado a acontecer. O cliente envia sempre o
-perfil completo, mas na reescrita isto deve responder `400` em vez de apagar.
+Isto **apagava o progresso** (observado a acontecer). Na reconstrução em
+`functions/api/` este caso passou a responder `400 {"err":"Perfil inválido"}` e a
+não tocar no perfil guardado.
 
 O `PUT` também reescreve a entrada do jogador no ranking.
 
