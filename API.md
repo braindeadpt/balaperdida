@@ -1,0 +1,114 @@
+# Contrato da API `/api/*`
+
+Mapeamento do que o cliente (`index.html`) usa e do que o servidor em produção
+responde hoje. Serve de base para reconstruir as Pages Functions em `functions/api/`.
+
+Método: leitura do código do cliente + sondagem do deployment em produção +
+leitura do KV `DB` (`50cf4e4f0d9342e38263835336ce9c8a`) + uma conta de teste
+descartável (`zz_teste_pass`), já apagada, para confirmar formatos e o hash.
+
+## Convenções do cliente
+
+- `var accApi = /\.pages\.dev$/.test(location.hostname) ? "" : "https://balaperdida.pages.dev"` (linha 1975) — tudo same-origin em produção.
+- Autenticação: `Authorization: Bearer <token>`; token guardado em `localStorage["bpTok"]`.
+- `accReq()` (linha 2029) lê sempre JSON: se não for JSON → `{}`, e `err = "Erro " + status`.
+- Falha de rede → `{err:"Sem ligação", status:0}`.
+- `401` no `PUT /api/me` → sessão local terminada (`accLogoutLocal`).
+- Nomes de erro: o cliente mostra `j.err` tal e qual.
+
+## Endpoints
+
+| Método | Caminho | Pedido | Sucesso | Erros |
+| --- | --- | --- | --- | --- |
+| POST | `/api/register` | `{name, pass, profile}` | `200 {name, profile, token}` | `400` nome/pass inválidos · `409 {"err":"Esse nome já existe"}` || POST | `/api/login` | `{name, pass}` | `200 {name, profile, token}` | `401 {"err":"Nome ou palavra-passe errados"}` |
+
+**O `login` não cria contas.** Nome inexistente → `401 {"err":"Nome ou palavra-passe errados"}`
+(reproduzido com um nome que nunca existiu). Houve um `200` anómalo durante os
+testes, explicado por dois factos: os `PUT /api/me` com corpo inválido tinham
+acabado de repor aquele perfil a zeros, e o KV é **eventualmente consistente** —
+as escritas/leituras feitas pela API da Cloudflare e as feitas pelas Functions no
+edge não são instantâneas entre si (a mesma chave apareceu como apagada na API e
+ainda presente no edge). Ter isto em conta ao testar a reescrita: nunca concluir
+nada a partir de uma leitura imediatamente a seguir a uma escrita.
+| GET | `/api/me` | — | `200 {name, profile}` | `401 {"err":"Sessão expirada"}` |
+| PUT | `/api/me` | `{profile}` | `200 {name, profile}` (normalizado) | `401 {"err":"Sessão expirada"}` |
+| POST | `/api/logout` | — (token opcional) | `200 {"ok":true}`, apaga o token | — (sem token também 200) |
+| GET | `/api/top` | — | `200 {"top":[{name,lvl,kills,deaths,hs,wins,matches}]}` | — |
+| GET | `/api/turn` | — | — | `404 {"err":"not found"}` (não implementado; o cliente recua para STUN) |
+
+Qualquer outro caminho `/api/*`, ou método errado num caminho conhecido
+(`GET /api/login`, `DELETE /api/me`), devolve `404 {"err":"not found"}` — há um
+apanha-tudo, e `/api/*` nunca cai no fallback do SPA.
+
+## Validação do nome
+
+Mensagem única: `Nome com 3 a 14 letras ou números`.
+
+- Comprimento: 3 a 14 caracteres.
+- Aceites na sondagem: letras latinas com acento (`ñ`, `ß`, `Ç`), dígitos, `-`, `_`, **espaço**.
+- Recusados: `.` `@` `!` `+` `*` `/` `'` `,` `;` `:` `~` `^` `=` `&` `%` `$` `#` `(` `)` `[` `]` `{` `}` `|` `\` `"` `` ` `` `€` `ª`, CJK e emoji.
+- Chave no KV: `u:` + nome em minúsculas (`Gonçalo57` → `u:gonçalo57`), logo a unicidade é insensível a maiúsculas.
+
+## Validação da palavra-passe
+
+Mensagem: `Palavra-passe com pelo menos 4 caracteres` (a mesma para curta e longa).
+
+- Comprimento: 4 a 64 caracteres. Confirmado: 64 passa, 65 e 100 dão 400.
+
+## Hash (crítico para não perder contas)
+
+**PBKDF2-SHA256, 100 000 iterações, 32 bytes de saída, em hexadecimal.**
+Salt aleatório de 16 bytes (32 caracteres hex), guardado no registo.
+
+Confirmado experimentalmente: conta criada com a palavra-passe `probe1234` produziu
+um `hash` igual a `pbkdf2(pass, salt, 100000, 32, "sha256")` e diferente de
+`sha256(salt+pass)`, `sha256(pass+salt)`, `pbkdf2(…, 1000)`.
+
+## Normalização do perfil no servidor (`PUT /api/me`)
+
+Testado com valores abusivos; o servidor não confia no cliente, mas é permissivo:
+
+| Campo | Regra observada |
+| --- | --- |
+| `lvl` | inteiro ≥ 1, **sem teto** (`9999` foi aceite e foi para o ranking) |
+| `xp` | inteiro ≥ 0 (`-1` → `0`) |
+| `coins` | inteiro ≥ 0, **teto de 100 000 000** (`1e12` → `100000000`) |
+| `stats.kills/deaths/hs/wins/matches` | inteiro ≥ 0 (`-5` → `0`, `"abc"` → `0`) |
+| `stats.*` desconhecidos | descartados |
+| `own`, `bown`, `eq`, `banner` | passados como vêm, sem validar se existem no jogo |
+
+Corpo sem `profile` válido (`{}` ou `{"profile":"x"}`) → **200 com perfil vazio por
+omissão** (`lvl:1, xp:0, coins:0, own:[], eq:"", banner:"", bown:[], stats:0`).
+Isto **apaga o progresso** e foi observado a acontecer. O cliente envia sempre o
+perfil completo, mas na reescrita isto deve responder `400` em vez de apagar.
+
+O `PUT` também reescreve a entrada do jogador no ranking.
+
+## Dados no KV `DB`
+
+| Chave | Valor |
+| --- | --- |
+| `u:<nome minúsculo>` | `{name, salt, hash, created, updated, profile}` (`created`/`updated` em ms) |
+| `t:<64 hex>` | string `u:<nome minúsculo>`; **expira em 365 dias** (TTL no KV) |
+| `top` | array achatado `[{name, lvl, kills, deaths, hs, wins, matches}]`, ordenado por `lvl` desc |
+
+Exemplo real (`u:gonçalo57`): `{name:"Gonçalo57", salt, hash, created, updated,
+profile:{lvl:30, xp:0, coins:800, own:[8 skins], eq:"noite", banner:"leao",
+bown:["caveira","leao"], stats:{kills:74, deaths:21, hs:49, wins:8, matches:8}}}`.
+
+## O que o cliente lê em cada resposta
+
+- `register`/`login`: `j.token`, `j.name`, `j.err`. O `profile` do `register` é ignorado (`accDone(j,false)`); o do `login` é aplicado (`accDone(j,true)`).
+- `GET /api/me`: `j.profile`, `j.name`, `j.status`.
+- `PUT /api/me`: só o `status` (200/401/outro) e `j.err`.
+- `GET /api/top`: `j` como array **ou** `j.top`/`j.rows`/`j.players`/`j.list`; de cada linha lê `name`, `lvl` (ou `level`) e `kills/deaths/wins` (de `r.stats` ou da própria linha). Corta às 20 primeiras. Marca a linha cujo `name === accName`.
+- `GET /api/turn`: só se `content-type` contiver `json`; de resto ignora. Aceita `{urls, username, credential}` ou `{turn:{…}}`.
+
+## Pontos ainda por confirmar antes de publicar
+
+1. Teto de `xp` (o cliente usa `XPL - 1`); o servidor aceita 0..? — testar com um valor alto.
+   Nota: o `PUT` aceitou `lvl: 9999` e moedas até 1e8, portanto a economia não é
+   validada de forma séria — qualquer cliente pode forjar nível e ranking.
+2. Se `own`/`eq`/`banner` inválidos quebram a interface (armazenam-se como vêm).
+3. Sem rate limiting nem CORS observados (CORS não é preciso: same-origin).
+4. Limite do ranking: o servidor devolve todos; o cliente mostra 20.
