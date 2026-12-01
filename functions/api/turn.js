@@ -24,13 +24,18 @@ async function fromMetered(env) {
   if (!r.ok) return null;
   const j = await r.json().catch(() => null);
   const list = Array.isArray(j) ? j : (j && j.iceServers) || [];
-  const pick = list.find((s) => s && s.username && s.credential);
+  // Junta TODAS as URLs TURN com credenciais (UDP, TCP, TLS): em 4G/CGNAT o
+  // recurso a TCP/TLS é o que salva a ligação.
+  const withCreds = list.filter((s) => s && s.username && s.credential);
+  const pick = withCreds[0];
   if (!pick) return null;
-  return {
-    urls: Array.isArray(pick.urls) ? pick.urls : [pick.urls],
-    username: pick.username,
-    credential: pick.credential,
-  };
+  const urls = [];
+  withCreds.forEach((s) => {
+    (Array.isArray(s.urls) ? s.urls : [s.urls]).forEach((u) => {
+      if (typeof u === "string" && u && urls.indexOf(u) < 0) urls.push(u);
+    });
+  });
+  return { urls, username: pick.username, credential: pick.credential };
 }
 
 function fromStatic(env) {
