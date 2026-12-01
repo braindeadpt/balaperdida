@@ -30,11 +30,24 @@ Abre <http://localhost:8080>. Fora de `*.pages.dev`, o cliente aponta a API para
 
 ## Publicar
 
+Duas vias, ambas no mesmo projeto Pages (as Functions `/api/*` ficam onde estão):
+
+**Automático, a partir do GitHub.** Cada push para `main` corre `.github/workflows/deploy.yml` e publica. Para isso, o repositório precisa de dois secrets (Settings → Secrets and variables → Actions):
+
+| Secret | Valor |
+| --- | --- |
+| `CLOUDFLARE_API_TOKEN` | token com `Account · Cloudflare Pages · Edit` |
+| `CLOUDFLARE_ACCOUNT_ID` | `e65be73ad7e96b3bc122f4632d0aabd9` |
+
+**Manual**, do computador:
+
 ```bash
 npx wrangler pages deploy . --project-name balaperdida
 ```
 
 Isto substitui o conteúdo estático. **Não** substitui as Functions, que não estão aqui.
+
+> Não apagues o projeto Pages `balaperdida` para "começar de novo": as Functions `/api/*` vivem lá dentro e não existe cópia do código delas. Perder o projeto é perder contas e ranking.
 
 ## Multijogador (TURN)
 
