@@ -3,6 +3,7 @@
 
 export const TOKEN_TTL = 60 * 60 * 24 * 365; // 365 dias, como os tokens atuais
 export const MAX_COINS = 100000000; // teto observado no servidor em produção
+export const MAX_LVL = 999; // tecto do nível: impede forjar o ranking por API
 export const TOP_KEY = "top";
 // 3 a 14 caracteres: letras latinas com acento, dígitos, espaço, - e _
 export const NAME_RE = /^[A-Za-z0-9À-ÖØ-öø-ÿ _-]{3,14}$/;
@@ -64,13 +65,13 @@ function str(v) {
   return typeof v === "string" ? v.slice(0, 40) : "";
 }
 
-// Normalização equivalente à do servidor atual: lvl >= 1 sem teto, xp e stats >= 0,
-// moedas com teto, campos desconhecidos descartados.
+// Normalização: lvl entre 1 e MAX_LVL, xp e stats >= 0, moedas com teto,
+// campos desconhecidos descartados.
 export function normalizeProfile(p) {
   p = p && typeof p === "object" && !Array.isArray(p) ? p : {};
   const st = p.stats && typeof p.stats === "object" && !Array.isArray(p.stats) ? p.stats : {};
   return {
-    lvl: Math.max(1, num(p.lvl, 1)),
+    lvl: Math.min(MAX_LVL, Math.max(1, num(p.lvl, 1))),
     xp: num(p.xp, 0),
     coins: Math.min(MAX_COINS, num(p.coins, 0)),
     own: strList(p.own),

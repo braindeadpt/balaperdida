@@ -70,7 +70,7 @@ Testado com valores abusivos; o servidor não confia no cliente, mas é permissi
 
 | Campo | Regra observada |
 | --- | --- |
-| `lvl` | inteiro ≥ 1, **sem teto** (`9999` foi aceite e foi para o ranking) |
+| `lvl` | inteiro ≥ 1, **teto 999** (era sem teto; passou a ser limitado em `functions/api/_lib.js`, `MAX_LVL`) |
 | `xp` | inteiro ≥ 0 (`-1` → `0`) |
 | `coins` | inteiro ≥ 0, **teto de 100 000 000** (`1e12` → `100000000`) |
 | `stats.kills/deaths/hs/wins/matches` | inteiro ≥ 0 (`-5` → `0`, `"abc"` → `0`) |

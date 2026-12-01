@@ -87,3 +87,20 @@ curl -X POST -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
 
 O workflow inclui um passo de guarda que aborta o deploy quando não existe
 `functions/` nem `_worker.js` no repositório.
+
+## TURN (credenciais reais)
+
+`GET /api/turn` gera credenciais de curta duração na **Cloudflare Realtime TURN**
+(1 000 GB grátis; STUN em `stun.cloudflare.com` é gratuito e ilimitado) e devolve-as
+achatadas — `{urls, username, credential, ttl}` — que é o formato que o cliente lê.
+
+Para ligar, o projeto Pages precisa de duas variáveis de ambiente (produção e preview):
+
+| Variável | Onde se obtém |
+| --- | --- |
+| `TURN_KEY_ID` | dashboard → Realtime (Calls) → TURN keys → criar key → **Token ID** |
+| `TURN_KEY_API_TOKEN` | o **segredo da mesma key**, mostrado só na criação |
+
+Sem elas, `/api/turn` responde `503 {"err":"turn não configurado"}` e o cliente segue
+com STUN apenas (o comportamento anterior). `TURN_API_URL` só existe para testes
+locais e aponta a API para um servidor falso.
