@@ -29,8 +29,10 @@ async function fromMetered(env) {
   const withCreds = list.filter((s) => s && s.username && s.credential);
   const pick = withCreds[0];
   if (!pick) return null;
+  // Só as URLs que usam ESTAS credenciais: misturar utilizadores diferentes
+  // faria o TURN recusar a alocação.
   const urls = [];
-  withCreds.forEach((s) => {
+  withCreds.filter((s) => s.username === pick.username && s.credential === pick.credential).forEach((s) => {
     (Array.isArray(s.urls) ? s.urls : [s.urls]).forEach((u) => {
       if (typeof u === "string" && u && urls.indexOf(u) < 0) urls.push(u);
     });
