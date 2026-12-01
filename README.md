@@ -36,8 +36,22 @@ npx wrangler pages deploy . --project-name balaperdida
 
 Isto substitui o conteúdo estático. **Não** substitui as Functions, que não estão aqui.
 
+## Multijogador (TURN)
+
+Em 4G/5G a ligação directa entre telemóveis falha com NAT simétrico ou CGNAT. O cliente procura credenciais TURN por esta ordem:
+
+1. `<meta name="bp-turn" content='{"urls":"turn:…","username":"…","credential":"…"}'>` no `<head>` — a linha está lá, comentada, pronta a preencher;
+2. `GET /api/turn` → `{"urls":"…","username":"…","credential":"…"}` — a via correcta, com credenciais curtas geradas no servidor;
+3. nenhuma — fica só STUN (`stun.cloudflare.com` e `stun.l.google.com`) e o online pode não ligar fora de Wi-Fi.
+
+Sem credenciais próprias não há TURN: escolhe um serviço (Cloudflare Calls, Metered, Twilio) e liga-o por uma das duas vias acima.
+
+## Progresso do jogador
+
+O perfil (nível, XP, moedas, skins, estatísticas) é escrito em `localStorage` (`bpProf`) a cada alteração e enviado ao servidor quando há sessão. Se o `PUT /api/me` falhar, fica a marca `bpPend`, aparece um aviso e o envio é repetido com backoff — 2 s, 4 s, 8 s… até 60 s — mais uma tentativa no arranque seguinte. Fechar o separador já não perde a partida.
+
 ## Avisos
 
 - Sem build, sem testes, sem linter: as alterações fazem-se à mão neste ficheiro.
-- O estado de conta é gravado no servidor; sem ligação, o progresso da sessão não é guardado e perde-se ao recarregar.
+- O progresso é guardado no dispositivo e sincronizado; sem ligação, fica em fila e chega quando a rede voltar.
 - `three` 0.147 é de dezembro de 2022.

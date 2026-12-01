@@ -5,6 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
     <title>BALA PERDIDA</title>
     <link rel="manifest" id="pwaManifest" />
+    <!-- TURN opcional (o que faz a ligação passar em 4G/5G). Sem isto, tenta /api/turn e, na falta, fica só STUN.
+         Para usar TURN sem mexer no servidor, copia a linha seguinte e põe as tuas credenciais:
+    <meta name="bp-turn" content='{"urls":"turn:turn.exemplo.com:3478","username":"user","credential":"pass"}' /> -->
     <meta name="theme-color" content="#1b1f3b" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
@@ -1851,6 +1854,7 @@
           if (synIsHost()) netBroadcast({ t: "synK", k: victim.synK, by: killer ? killer.synK : "", hs: hs ? 1 : 0 });
           if (killer && killer.player) { accStats.kills++; if (hs) accStats.hs++; }
           if (victim && victim.player) accStats.deaths++;
+          if (typeof accSave === "function") accSave();
           if (kfEl) {
             var row = document.createElement("div");
             row.className = "x-kf__row" + ((killer && killer.player) || victim.player ? " is-me" : "");
@@ -1970,6 +1974,9 @@
         // ---- conta: sessão no servidor e perfil guardado ----
         var accApi = /\.pages\.dev$/.test(location.hostname) ? "" : "https://balaperdida.pages.dev";
         var accTok = null, accName = null, accStats = { kills: 0, deaths: 0, hs: 0, wins: 0, matches: 0 }, accT = 0, accHold = false;
+        // progresso: espelho no dispositivo + fila de envio com retry (o servidor continua a ser a autoridade)
+        var accKey = "bpProf", accPendKey = "bpPend", accReady = false, accPend = false, accDirty = false,
+          accTag = 0, accRetryN = 0, accRetryT = 0, accNetBusy = false, accWarned = false;
         function accGet() {
           var own = [], bown = [];
           SKINS.forEach(function (s, i) { if (lk.own[i]) own.push(s.id); });
@@ -1996,6 +2003,31 @@
             if (typeof banUI === "function") banUI();
           } catch (e) {}
           accHold = false;
+          accLocalWrite();
+        }
+        // ---- progresso no dispositivo ----
+        function accLocalWrite() {
+          try { localStorage.setItem(accKey, JSON.stringify({ v: 1, t: Date.now(), p: accGet() })); } catch (e) {}
+        }
+        function accLocalRead() {
+          var raw = null;
+          try { raw = localStorage.getItem(accKey); } catch (e) {}
+          if (!raw) return false;
+          try {
+            var o = JSON.parse(raw);
+            if (!o || !o.p || typeof o.p !== "object") return false;
+            accHold = true; accPut(o.p); accHold = false;
+            return true;
+          } catch (e) { return false; }
+        }
+        function accPending(on) {
+          accPend = !!on;
+          try { if (on) localStorage.setItem(accPendKey, "1"); else localStorage.removeItem(accPendKey); } catch (e) {}
+        }
+        function accRetrySoon() {
+          accRetryN = Math.min(accRetryN + 1, 6);
+          clearTimeout(accRetryT);
+          accRetryT = setTimeout(function () { accFlush(); }, Math.min(60000, 2000 * Math.pow(2, accRetryN - 1)));
         }
         function accReq(method, path, body) {
           var h = { "Content-Type": "application/json" };
@@ -2018,16 +2050,49 @@
           if (typeof window.accUI === "function") window.accUI();
         }
         function accSave() {
-          if (!accTok || accHold) return;
+          accLocalWrite();                 // o dispositivo sabe sempre o estado mais recente
+          if (accHold) return;             // a aplicar dados do servidor: não marca para envio
+          accTag++;
+          accDirty = true;
+          if (!accTok || !accReady) return;
           clearTimeout(accT);
-          accT = setTimeout(function () {
-            if (!accTok) return;
-            accReq("PUT", "/api/me", { profile: accGet() }).then(function (j) { if (j.status === 401) accLogoutLocal(); });
-          }, 1500);
+          accT = setTimeout(function () { accFlush(); }, 1200);
         }
+        // envia o perfil; se falhar fica em fila com backoff (2s → 60s) e volta a tentar no arranque seguinte
+        function accFlush(keep) {
+          if (!accTok || !accReady) return;
+          if (accNetBusy) { accPending(true); return; }
+          accNetBusy = true;
+          var tag = accTag;
+          fetch(accApi + "/api/me", {
+            method: "PUT",
+            headers: { "Content-Type": "application/json", Authorization: "Bearer " + accTok },
+            body: JSON.stringify({ profile: accGet() }),
+            keepalive: !!keep
+          }).then(function (r) {
+            accNetBusy = false;
+            if (r.status === 401) { accLogoutLocal(); return; }
+            if (!r.ok) { accOffline(); return; }
+            if (tag === accTag) { accPending(false); accDirty = false; accRetryN = 0; accWarned = false; }
+            else { accRetrySoon(); }     // houve alterações novas durante o envio: manda outra vez
+          }).catch(function () { accNetBusy = false; accOffline(); });
+        }
+        function accOffline() {
+          accPending(true);
+          if (!accWarned) { accWarned = true; toast("Sem ligação — progresso guardado neste dispositivo", 2.8); }
+          accRetrySoon();
+        }
+        addEventListener("online", function () { if (accPend) { clearTimeout(accRetryT); accFlush(); } });
+        addEventListener("pagehide", function () { accLocalWrite(); if (accDirty && accTok) accFlush(true); });
+        document.addEventListener("visibilitychange", function () {
+          if (document.visibilityState !== "hidden") return;
+          accLocalWrite();
+          if (accDirty && accTok) { clearTimeout(accT); accFlush(true); }
+        });
         function accDone(j, apply, cb) {
           if (j.err || !j.token) { if (cb) cb(j.err || "Erro"); return; }
           accTok = j.token; accName = j.name || null; accStore(accTok);
+          accReady = true; accPending(false); accDirty = false; accRetryN = 0; accWarned = false;
           if (apply) accPut(j.profile);
           if (accName && typeof netNameSet === "function") netNameSet(accName);
           if (typeof window.accUI === "function") window.accUI();
@@ -2141,13 +2206,20 @@
         (function accBoot() {
           var t = null;
           try { t = localStorage.getItem("bpTok"); } catch (e) {}
-          if (!t) return;
+          try { accPend = localStorage.getItem(accPendKey) === "1"; } catch (e) {}
+          accLocalRead();                          // arranca já com o progresso deste dispositivo
+          if (!t) { accReady = true; return; }     // convidado: nada para sincronizar com o servidor
           accTok = t;
           accReq("GET", "/api/me").then(function (j) {
+            accReady = true;
             if (j.status === 401) { accLogoutLocal(); return; }
-            if (j.err) return;
+            if (j.err) {                           // sem rede: fica o espelho local e a fila
+              if (accPend) accRetrySoon();
+              return;
+            }
+            if (accPend) { accFlush(); }           // havia alterações por enviar: elas ganham ao servidor
+            else { accPut(j.profile); accDirty = false; }
             accName = j.name || null;
-            accPut(j.profile);
             if (accName && typeof netNameSet === "function") netNameSet(accName);
             if (typeof window.accUI === "function") window.accUI();
           });
@@ -4846,7 +4918,53 @@
           netToastEl.textContent = t; netToastEl.classList.add("is-on");
           clearTimeout(netToastT); netToastT = setTimeout(function () { netToastEl.classList.remove("is-on"); }, (s || 2.2) * 1000);
         }
-        function netCfg() { return { config: { iceServers: [{ urls: "stun:stun.l.google.com:19302" }] } }; }
+        // ---- ICE: STUN público + TURN (opcional) ----
+        // Sem TURN, a ligação directa só passa em redes simples; em NAT simétrico ou CGNAT (4G/5G) falha.
+        // Credenciais, por ordem de preferência:
+        //   1. <meta name="bp-turn" content='{"urls":"turn:…","username":"…","credential":"…"}'>
+        //   2. GET /api/turn -> {"urls":"turn:…","username":"…","credential":"…"} (credenciais curtas, do servidor)
+        //   3. nenhuma -> fica só STUN
+        var netIce = {
+          servers: [{ urls: ["stun:stun.cloudflare.com:3478", "stun:stun.l.google.com:19302"] }],
+          turn: false, ready: false, loading: false, waiters: []
+        };
+        var netIceQ = false;
+        function netIceResolve() {
+          netIce.ready = true;
+          netIce.waiters.splice(0).forEach(function (fn) { try { fn(); } catch (e) {} });
+        }
+        function netIceAdd(t) {
+          if (!t || !t.urls) return false;
+          netIce.servers.push({ urls: t.urls, username: t.username, credential: t.credential });
+          netIce.turn = true;
+          return true;
+        }
+        function netIceMeta() {
+          var m = document.querySelector('meta[name="bp-turn"]');
+          if (!m || !m.content) return null;
+          try { var o = JSON.parse(m.content); return o && o.urls && o.username ? o : null; } catch (e) { return null; }
+        }
+        function netIceLoad() {
+          if (netIce.loading) return;
+          netIce.loading = true;
+          if (netIceAdd(netIceMeta())) { netIceResolve(); return; }
+          var done = false;
+          var fin = function () { if (!done) { done = true; netIceResolve(); } };
+          setTimeout(fin, 2000);                    // não atrasa quem só tem STUN
+          try {
+            fetch(accApi + "/api/turn", { method: "GET", cache: "no-store" }).then(function (r) {
+              if (!r.ok) { fin(); return null; }
+              var ct = r.headers.get("content-type") || "";
+              if (ct.indexOf("json") < 0) { fin(); return null; }   // o fallback do SPA devolve HTML
+              return r.json();
+            }).then(function (j) { if (j) netIceAdd(j.turn || j); fin(); }).catch(fin);
+          } catch (e) { fin(); }
+        }
+        function netIceWait(fn) {
+          if (netIce.ready) { fn(); return; }
+          netIce.waiters.push(fn);
+        }
+        function netCfg() { return { config: { iceServers: netIce.servers, iceCandidatePoolSize: 4 } }; }
         function netSkin() { var s = SKINS[lk.eq]; return s ? s.id : ""; }
         function netCode() { var c = ""; for (var i = 0; i < 4; i++) c += netLetters.charAt(Math.floor(Math.random() * netLetters.length)); return c; }
         function netClean(v, n) { return String(v == null ? "" : v).slice(0, n || 16); }
@@ -4921,6 +5039,10 @@
         function netHost() {
           if (netState.role !== "off") { netRoomOpen(); return; }
           if (!window.Peer) { netToast(netUnavail, 2.6); return; }
+          if (!netIce.ready) {
+            if (!netIceQ) { netIceQ = true; netIceWait(function () { netIceQ = false; netHost(); }); netToast("A preparar a ligação…", 1.2); }
+            return;
+          }
           netState.role = "host"; netState.started = false; netPlayers = [];
           netRoomOpen();
           var tries = 0;
@@ -4948,6 +5070,10 @@
         function netJoin(code) {
           if (netState.role !== "off") return;
           if (!window.Peer) { netJoinFail("Sem ligação", true); return; }
+          if (!netIce.ready) {
+            if (!netIceQ) { netIceQ = true; netIceWait(function () { netIceQ = false; netJoin(code); }); netJoinMsg("A preparar a ligação…", false); }
+            return;
+          }
           netState.role = "client"; netState.code = code; netState.started = false; netJoined = false;
           netJoinBusy(true); netJoinMsg("A ligar à sala " + code + "…", false);
           var peer;
@@ -5526,6 +5652,7 @@
           netRoomSync();
         });
         netNameShow();
+        netIceLoad();
         addEventListener("pagehide", function () { if (netState.role !== "off") netLeave(); });
 
         requestAnimationFrame(loop);
