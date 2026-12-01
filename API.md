@@ -34,7 +34,7 @@ nada a partir de uma leitura imediatamente a seguir a uma escrita.
 | PUT | `/api/me` | `{profile}` | `200 {name, profile}` (normalizado) | `401 {"err":"Sessão expirada"}` |
 | POST | `/api/logout` | — (token opcional) | `200 {"ok":true}`, apaga o token | — (sem token também 200) |
 | GET | `/api/top` | — | `200 {"top":[{name,lvl,kills,deaths,hs,wins,matches}]}` | — |
-| GET | `/api/turn` | — | — | `404 {"err":"not found"}` (não implementado; o cliente recua para STUN) |
+| GET | `/api/turn` | — | `200 {urls, username, credential}` (Metered Open Relay) | `503` sem configuração · `502` se o fornecedor falhar — em ambos o cliente recua para STUN |
 
 Qualquer outro caminho `/api/*`, ou método errado num caminho conhecido
 (`GET /api/login`, `DELETE /api/me`), devolve `404 {"err":"not found"}` — há um

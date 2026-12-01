@@ -90,17 +90,27 @@ O workflow inclui um passo de guarda que aborta o deploy quando não existe
 
 ## TURN (credenciais reais)
 
-`GET /api/turn` gera credenciais de curta duração na **Cloudflare Realtime TURN**
-(1 000 GB grátis; STUN em `stun.cloudflare.com` é gratuito e ilimitado) e devolve-as
-achatadas — `{urls, username, credential, ttl}` — que é o formato que o cliente lê.
+`GET /api/turn` devolve credenciais TURN prontas para o `RTCPeerConnection`:
+`{urls, username, credential}`, guardadas em cache no KV durante 12 horas.
 
-Para ligar, o projeto Pages precisa de duas variáveis de ambiente (produção e preview):
+Fornecedor por omissão: **Metered Open Relay** — 20 GB/mês grátis, sem cartão.
+Variáveis de ambiente do projeto Pages (produção e preview):
 
 | Variável | Onde se obtém |
 | --- | --- |
-| `TURN_KEY_ID` | dashboard → Realtime (Calls) → TURN keys → criar key → **Token ID** |
-| `TURN_KEY_API_TOKEN` | o **segredo da mesma key**, mostrado só na criação |
+| `METERED_API_KEY` | dashboard.metered.ca → app → API key |
+| `METERED_APP` | o subdomínio da app em `metered.live` (por omissão `balaperdida`) |
 
-Sem elas, `/api/turn` responde `503 {"err":"turn não configurado"}` e o cliente segue
-com STUN apenas (o comportamento anterior). `TURN_API_URL` só existe para testes
-locais e aponta a API para um servidor falso.
+Também aceita qualquer fornecedor com credenciais fixas:
+
+| Variável | Exemplo |
+| --- | --- |
+| `TURN_URLS` | `turn:host:3478?transport=udp,turns:host:5349` |
+| `TURN_USERNAME`, `TURN_CREDENTIAL` | do fornecedor |
+
+Sem configuração, `/api/turn` responde `503 {"err":"turn não configurado"}` e o
+cliente segue com STUN apenas (o jogo funciona, só não atravessa NAT simétrico
+nem CGNAT). `TURN_API_URL` existe só para testes locais.
+
+A Cloudflare Realtime TURN (1 TB/mês) exige faturação com cartão; por isso não é
+o caminho aqui.

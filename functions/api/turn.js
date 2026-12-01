@@ -1,46 +1,70 @@
 import { json, notFound } from "./_lib.js";
 
 // GET /api/turn -> {urls, username, credential}
-// Gera credenciais TURN de curta duração na Cloudflare Realtime TURN.
-// Segredos vivem em variáveis de ambiente do projeto Pages:
-//   TURN_KEY_ID        (TURN Token ID, não é secreto)
-//   TURN_KEY_API_TOKEN (segredo da TURN key)
-// TURN_API_URL existe só para apontar a API para um servidor de teste local.
-const DEFAULT_API = "https://rtc.live.cloudflare.com/v1/turn/keys";
-const TTL = 3600; // 1 hora: suficiente para uma sessão de jogo
+//
+// Fornecedor por omissão: Metered Open Relay (20 GB/mês grátis, sem cartão).
+//   METERED_API_KEY  chave da app em dashboard.metered.ca (Open Relay/TURN)
+//   METERED_APP      subdomínio da app em metered.live (por omissão "balaperdida")
+//
+// Modo genérico, para qualquer outro fornecedor com credenciais fixas:
+//   TURN_URLS       ex.: "turn:host:3478?transport=udp,turns:host:5349"
+//   TURN_USERNAME / TURN_CREDENTIAL
+//
+// TURN_API_URL só existe para apontar a API a um servidor de teste local.
+// As credenciais ficam em cache no KV 12 horas: evita pedir a cada arranque de
+// partida e poupa chamadas ao fornecedor.
+const CACHE_KEY = "turn:cred";
+const CACHE_TTL = 60 * 60 * 12;
+
+async function fromMetered(env) {
+  const app = env.METERED_APP || "balaperdida";
+  const base = env.TURN_API_URL || `https://${app}.metered.live`;
+  const url = `${base}/api/v1/turn/credentials?apiKey=${encodeURIComponent(env.METERED_API_KEY)}`;
+  const r = await fetch(url, { headers: { accept: "application/json" } });
+  if (!r.ok) return null;
+  const j = await r.json().catch(() => null);
+  const list = Array.isArray(j) ? j : (j && j.iceServers) || [];
+  const pick = list.find((s) => s && s.username && s.credential);
+  if (!pick) return null;
+  return {
+    urls: Array.isArray(pick.urls) ? pick.urls : [pick.urls],
+    username: pick.username,
+    credential: pick.credential,
+  };
+}
+
+function fromStatic(env) {
+  const urls = String(env.TURN_URLS || "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (!urls.length || !env.TURN_USERNAME || !env.TURN_CREDENTIAL) return null;
+  return { urls, username: env.TURN_USERNAME, credential: env.TURN_CREDENTIAL };
+}
 
 export async function onRequest({ request, env }) {
   if (request.method !== "GET") return notFound();
+  if (!env.METERED_API_KEY && !env.TURN_URLS) return json({ err: "turn não configurado" }, 503);
 
-  const id = env.TURN_KEY_ID;
-  const secret = env.TURN_KEY_API_TOKEN;
-  if (!id || !secret) return json({ err: "turn não configurado" }, 503);
-
-  const base = env.TURN_API_URL || DEFAULT_API;
-  let r;
+  let cached = null;
   try {
-    r = await fetch(`${base}/${encodeURIComponent(id)}/credentials/generate`, {
-      method: "POST",
-      headers: { authorization: "Bearer " + secret, "content-type": "application/json" },
-      body: JSON.stringify({ ttl: TTL }),
-    });
-  } catch (e) {
-    return json({ err: "turn indisponível" }, 502);
-  }
-  if (!r.ok) return json({ err: "turn indisponível" }, 502);
+    cached = await env.DB.get(CACHE_KEY, "json");
+  } catch (e) {}
+  if (cached && cached.username && cached.credential) return json(cached);
 
-  let j;
+  let out = null;
+  if (env.METERED_API_KEY) {
+    try {
+      out = await fromMetered(env);
+    } catch (e) {
+      out = null;
+    }
+  }
+  if (!out) out = fromStatic(env);
+  if (!out) return json({ err: "turn indisponível" }, 502);
+
   try {
-    j = await r.json();
-  } catch (e) {
-    return json({ err: "turn indisponível" }, 502);
-  }
-
-  // A Cloudflare devolve {"iceServers":{urls,username,credential}}; alguns
-  // exemplos devolvem um array. O cliente aceita um único objeto achatado.
-  const raw = j && j.iceServers !== undefined ? j.iceServers : j;
-  const ice = Array.isArray(raw) ? raw.find((s) => s && s.username && s.credential) : raw;
-  if (!ice || !ice.urls || !ice.username || !ice.credential) return json({ err: "turn indisponível" }, 502);
-
-  return json({ urls: ice.urls, username: ice.username, credential: ice.credential, ttl: TTL });
+    await env.DB.put(CACHE_KEY, JSON.stringify(out), { expirationTtl: CACHE_TTL });
+  } catch (e) {}
+  return json(out);
 }
