@@ -723,6 +723,21 @@
       @media (orientation: portrait) and (min-width: 600px) and (max-width: 700px) {
         .x-lobby .x-nw { top: calc(var(--x-top-h) + 84px); }
       }
+      /* paisagem 700–899px de largura: o logo, as quatro abas, o nível, as
+         moedas e a conta precisam de ~900px numa linha. Abaixo disso as abas
+         passavam por baixo do chip Nível 1 (26px a 700) e a pílula da conta
+         saía 82px fora do ecrã. A barra passa a duas linhas, como em retrato,
+         e o cacifo/loja começam abaixo dela para as abas continuarem à vista. */
+      @media (orientation: landscape) and (max-width: 899px) and (min-height: 500px) {
+        .x-lb-top { flex-wrap: wrap; row-gap: 8px; }
+        .x-lb-tabs { order: 3; flex: 0 0 100%; }
+        /* a segunda linha da barra tira 52px ao painel; o cacifo recupera-os
+           nas folgas (22px) para os seis cartões continuarem sem barra */
+        .x-lobby .x-lk { top: calc(var(--x-top-h) + 4px); padding: 9px; gap: 7px; }
+        .x-lk__head h3 { font-size: 19px; }
+        .x-lk__grid { gap: 8px; padding: 3px 4px 4px; }
+        .x-lk__foot { padding-top: 4px; gap: 4px 8px; }
+      }
       /* ---- coluna da esquerda em paisagem baixa ----
          A segunda coluna (à direita dos separadores) empilha troféu, Mapa e
          Instalar: a 844x390 e 667x375 o Mapa caía exatamente em cima do troféu
