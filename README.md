@@ -92,8 +92,15 @@ O workflow inclui um passo de guarda que aborta o deploy quando não existe
 
 `GET /api/turn` devolve credenciais TURN prontas para o `RTCPeerConnection`:
 `{urls, username, credential}`, com todas as URLs TURN das mesmas credenciais —
-UDP e TCP na 3478 e TLS na 443, que é o que atravessa redes restritivas. A
-credencial fica em cache no KV até 5 minutos antes de expirar.
+UDP e TCP na 3478 e TLS na 443, que é o que atravessa redes restritivas.
+
+A região é escolhida pelo IP do jogador (`cf-connecting-ip`), por isso a cache é
+**por zona desse IP** — `turn:cred:v4:188.250` (/16 em IPv4), `turn:cred:v6:…`
+(/48 em IPv6) ou `turn:cred:sem-ip`. Uma chave única servia a região de quem
+chegasse primeiro a todos os jogadores; assim cada zona guarda a região que o
+fornecedor escolheu para ela, e a região já conhecida volta a ser pedida como
+preferida quando a credencial expira. Cada entrada dura até 5 minutos antes de
+expirar.
 
 Fornecedor: **Turnix** — plano gratuito, sem cartão. Variáveis de ambiente do
 projeto Pages (produção e preview):

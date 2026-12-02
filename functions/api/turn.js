@@ -7,14 +7,20 @@ import { json, notFound } from "./_lib.js";
 //   TURN_TTL          validade da credencial em segundos (opcional, 3600).
 //   TURN_REGION       região preferida (opcional; o plano free só tem trial).
 //
-// Modo genérico, para qualquer fornecedor com credenciais fixas:
-//   TURN_URLS       ex.: "turn:host:3478?transport=udp,turns:host:5349"
-//   TURN_USERNAME / TURN_CREDENTIAL
+// Modo genérico, para qualquer fornecedor com credenciais fixas de reserva:
+//   TURN_URLS / TURN_USERNAME / TURN_CREDENTIAL
 //
 // TURN_API_URL só existe para apontar a API a um servidor de teste local.
-// As credenciais ficam em cache no KV até pouco antes de expirarem: evita criar
-// uma credencial nova a cada arranque de partida e poupa chamadas ao fornecedor.
-const CACHE_KEY = "turn:cred";
+//
+// Cache: a credencial é criada para a região mais próxima do IP de cada jogador,
+// por isso a chave é a zona desse IP — uma chave única servia a região de quem
+// chegasse primeiro a todos os outros (foi o que aconteceu com us-west a
+// jogadores portugueses). O Worker não tem base GeoIP, portanto a zona é o
+// prefixo do IP (/16 em IPv4, /48 em IPv6) e a região de cada zona fica a ser a
+// que o fornecedor escolher para ela. A credencial é guardada até pouco antes de
+// expirar, e a região já conhecida da zona é pedida de novo como preferida, para
+// não andar a saltar entre regiões.
+const CACHE_PREFIX = "turn:cred:";
 const DEFAULT_TTL = 3600;
 const MAX_TTL = 86400;
 
@@ -37,7 +43,35 @@ function flatten(list) {
   return { urls, username: pick.username, credential: pick.credential };
 }
 
-async function fromTurnix(env, request) {
+// IP público do jogador tal como a Cloudflare o vê.
+function clientIp(request) {
+  const cf = request.headers.get("cf-connecting-ip");
+  if (cf && cf.trim()) return cf.trim();
+  return String(request.headers.get("x-forwarded-for") || "").split(",")[0].trim();
+}
+
+// Zona estável do IP: o GeoIP não muda dentro do /16 (IPv4) nem do /48 (IPv6).
+function ipBucket(ip) {
+  const s = String(ip || "").trim();
+  if (/^\d{1,3}(\.\d{1,3}){3}$/.test(s)) return "v4:" + s.split(".").slice(0, 2).join(".");
+  if (s.indexOf(":") >= 0) {
+    const grupos = s.split(":").filter(Boolean);
+    if (grupos.length) return "v6:" + grupos.slice(0, 3).join(":");
+  }
+  return "sem-ip";
+}
+
+// Região a partir do host das URLs TURN (ex.: turn:eu-central.turnix.io:3478).
+function regionFromCred(cred) {
+  const urls = (cred && cred.urls) || [];
+  for (const u of urls) {
+    const m = /^turns?:([a-z0-9][a-z0-9-]*)\./i.exec(String(u));
+    if (m) return m[1].toLowerCase();
+  }
+  return null;
+}
+
+async function fromTurnix(env, ip, regiaoConhecida) {
   const base = env.TURN_API_URL || "https://turnix.io";
   const ttl = Math.max(
     60,
@@ -50,13 +84,11 @@ async function fromTurnix(env, request) {
   };
   // Sem isto o Turnix escolhe a região pelo IP do servidor; com o IP do jogador
   // escolhe a mais próxima dele.
-  const ip =
-    request.headers.get("cf-connecting-ip") ||
-    String(request.headers.get("x-forwarded-for") || "").split(",")[0].trim();
   if (ip) headers["x-turn-client-ip"] = ip;
 
   const body = { ttl };
-  if (env.TURN_REGION) body.preferred_region = env.TURN_REGION;
+  const preferida = env.TURN_REGION || regiaoConhecida;
+  if (preferida) body.preferred_region = preferida;
 
   const r = await fetch(`${base}/api/v1/credentials/ice`, {
     method: "POST",
@@ -86,9 +118,13 @@ export async function onRequest({ request, env }) {
     return json({ err: "turn não configurado" }, 503);
   }
 
+  const ip = clientIp(request);
+  const zona = ipBucket(ip);
+  const chave = CACHE_PREFIX + zona;
+
   let cached = null;
   try {
-    cached = await env.DB.get(CACHE_KEY, "json");
+    cached = await env.DB.get(chave, "json");
   } catch (e) {}
   if (cached && cached.username && cached.credential) {
     if (!cached.exp || cached.exp > Date.now()) {
@@ -99,7 +135,7 @@ export async function onRequest({ request, env }) {
   let fresh = null;
   if (env.TURNIX_API_TOKEN) {
     try {
-      fresh = await fromTurnix(env, request);
+      fresh = await fromTurnix(env, ip, cached && cached.region);
     } catch (e) {
       fresh = null;
     }
@@ -112,10 +148,11 @@ export async function onRequest({ request, env }) {
   if (fresh) {
     // Guarda só enquanto a credencial for válida (com 5 min de margem).
     const keep = Math.max(60, fresh.ttl - 300);
+    const region = regionFromCred(fresh.cred);
     try {
       await env.DB.put(
-        CACHE_KEY,
-        JSON.stringify({ ...fresh.cred, exp: Date.now() + keep * 1000 }),
+        chave,
+        JSON.stringify({ ...fresh.cred, region, exp: Date.now() + keep * 1000 }),
         { expirationTtl: keep }
       );
     } catch (e) {}
