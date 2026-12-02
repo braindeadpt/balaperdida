@@ -354,6 +354,17 @@
         /* .x-lobby.is-shop vence a regra de 2 colunas mais abaixo: os quatro
            cartões ficam numa linha só, com 204px de altura deixavam de caber. */
         .x-lobby.is-shop .x-sp__grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+      }
+      /* loja a 700x500: altura média em paisagem. O painel de 354px dava cartões
+         de 143px em duas filas de 220px — as duas filas pediam 467px de grelha
+         para 321px disponíveis, ou seja 146px de barra. Aqui o painel alarga
+         como já acontece em 844x390 e os quatro cartões cabem numa linha. */
+      @media (orientation: landscape) and (min-height: 461px) and (max-height: 560px) {
+        .x-lobby.is-shop .x-sp { width: min(760px, calc(100% - 60px)); }
+        .x-lobby.is-shop .x-sp__grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+      }
+      /* cartões compactos para qualquer das duas faixas de altura acima */
+      @media (max-height: 560px) {
         .x-lobby.is-shop .x-sp-card { padding: 3px; gap: 2px; }
         .x-lobby.is-shop .x-sp-card .x-lk-sw, .x-lobby.is-shop .x-sp-ban { min-height: 28px; }
         .x-lobby.is-shop .x-sp-card .x-lk-n { font-size: 12px; }
@@ -704,6 +715,13 @@
         .x-lb-top { flex-wrap: wrap; row-gap: 8px; }
         .x-lb-tabs { order: 3; flex: 0 0 100%; }
         .x-lb-me { margin-left: auto; }
+      }
+      /* retrato estreito (600–700px): com o botão Instalar visível, o Mapa era
+         empurrado 132px para a direita e caía em cima do Novidades (63px de
+         sobreposição a 600px). Novidades desce para a linha do Desafios, à
+         direita, como já acontece em paisagem. */
+      @media (orientation: portrait) and (min-width: 600px) and (max-width: 700px) {
+        .x-lobby .x-nw { top: calc(var(--x-top-h) + 84px); }
       }
       /* ---- coluna da esquerda em paisagem baixa ----
          A segunda coluna (à direita dos separadores) empilha troféu, Mapa e
