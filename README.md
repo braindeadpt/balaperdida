@@ -104,18 +104,38 @@ projeto Pages (produção e preview):
 | `TURN_TTL` *(opcional)* | segundos de validade da credencial (por omissão 3600) |
 | `TURN_REGION` *(opcional)* | região preferida; o plano free só serve regiões *trial* |
 
-Também aceita qualquer fornecedor com credenciais fixas:
+### Reserva com credenciais fixas
+
+`TURN_URLS`, `TURN_USERNAME` e `TURN_CREDENTIAL` são a rede de segurança: entram
+sempre que `TURNIX_API_TOKEN` não esteja definido, o fornecedor devolva erro, ou a
+quota do plano grátis rebente (`429`). Nesses casos `/api/turn` responde na mesma
+`200` com as credenciais fixas, e o cliente não nota diferença.
 
 | Variável | Exemplo |
 | --- | --- |
 | `TURN_URLS` | `turn:host:3478?transport=udp,turns:host:5349` |
 | `TURN_USERNAME`, `TURN_CREDENTIAL` | do fornecedor |
 
-Sem configuração, `/api/turn` responde `503 {"err":"turn não configurado"}`; se o
-fornecedor falhar, `502`; se a quota do plano grátis acabar, `503 {"err":"turn
-limite de tráfego atingido"}`. Em todos os casos o cliente segue com STUN apenas
-(o jogo funciona, só não atravessa NAT simétrico nem CGNAT). `TURN_API_URL`
-existe só para testes locais.
+Estão preenchidas com uma credencial de longa duração do próprio Turnix (região
+`eu-central`, TTL de 1 ano, expira em 2027-12-02), criada assim:
+
+```bash
+curl -X POST https://turnix.io/api/v1/credentials/ice \
+  -H "Authorization: Bearer $TURNIX_API_TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"ttl":31536000,"fixed_region":"eu-central"}'
+```
+
+Para renovar antes de expirar, ou para trocar por outro fornecedor na reserva,
+repetir o pedido e gravar as três variáveis com `wrangler pages secret put NOME
+--project-name balaperdida` (e `--env preview` para o preview); é preciso um novo
+deploy para valer.
+
+Só sem nenhuma das duas configurações é que `/api/turn` responde `503 {"err":"turn
+não configurado"}`. Se o fornecedor falhar e não houver reserva, `502`; se a quota
+acabar sem reserva, `503 {"err":"turn limite de tráfego atingido"}`. Em todos os
+casos o cliente segue com STUN apenas (o jogo funciona, só não atravessa NAT
+simétrico nem CGNAT). `TURN_API_URL` existe só para testes locais.
 
 Descartados por exigirem cartão: Cloudflare Realtime TURN e o plano gratuito do
 Metered. O código já não os lê.
