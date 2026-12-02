@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="pt">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#1b1f3b" />
+    <meta name="robots" content="noindex" />
+    <title>Página não encontrada — BALA PERDIDA</title>
+    <style>
+      html, body { margin: 0; height: 100%; }
+      body {
+        display: grid; place-items: center; padding: 24px; text-align: center;
+        background: radial-gradient(circle at 50% 0%, #2a1673, #0d0f12 70%);
+        color: #f2f4f7; font-family: "Geist", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      }
+      main { max-width: 420px; }
+      h1 { margin: 0 0 4px; font-size: 28px; letter-spacing: .5px; }
+      h1 span { color: #ffd23f; }
+      p { margin: 0 0 20px; color: #b6bcc6; font-size: 15px; line-height: 1.5; }
+      a {
+        display: inline-flex; align-items: center; min-height: 44px; padding: 0 22px;
+        border: 2px solid #1b0f45; border-radius: 999px; background: #ffd23f; color: #1b0f45;
+        font-weight: 700; text-decoration: none;
+      }
+      code { font-size: 13px; color: #8d949e; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>BALA <span>PERDIDA</span></h1>
+      <p>Esta página não existe. O endereço pode estar errado ou o ficheiro foi movido.</p>
+      <p><a href="/">Voltar ao jogo</a></p>
+      <code id="p" aria-hidden="true"></code>
+    </main>
+    <script>
+      document.getElementById("p").textContent = location.pathname;
+    </script>
+  </body>
+</html>

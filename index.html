@@ -20,9 +20,28 @@
       rel="stylesheet"
       href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400&display=swap"
     />
-    <link rel="stylesheet" href="hark.css" />
     <style>
-      html, body { margin: 0; padding: 0; height: 100%; height: 100dvh; overflow: hidden; overscroll-behavior: none; touch-action: none; background: #0d0f12; }
+      /* ---- tokens de design: viviam no antigo hark.css, que nunca chegou a ser
+         publicado (o pedido caía no index.html, 200 text/html). Ficam aqui para
+         o jogo não depender de um ficheiro externo. ---- */
+      :root {
+        --sans: "Geist", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+        --tap: 44px;
+        --r-s: 10px;
+        --r-l: 18px;
+        --r-pill: 999px;
+        --weight-medium: 600;
+        --weight-bold: 700;
+        --type-caption: 400 12px/1.35 var(--sans);
+        --type-small: 400 13px/1.4 var(--sans);
+        --type-label: 600 15px/1.2 var(--sans);
+        --type-body: 400 15px/1.5 var(--sans);
+        --type-heading: 600 20px/1.25 var(--sans);
+        --type-title: 600 26px/1.15 var(--sans);
+        --ease-out: cubic-bezier(.22, .61, .36, 1);
+        --dur-quick: .16s;
+      }
+      html, body { margin: 0; padding: 0; height: 100%; height: 100dvh; overflow: hidden; overscroll-behavior: none; touch-action: none; background: #0d0f12; font-family: var(--sans); }
       .x-wrap { position: fixed; inset: 0; width: 100vw; height: 100dvh; }
       canvas { display: block; width: 100%; height: 100%; touch-action: none; }
       #gl, #game { position: absolute; inset: 0; }
@@ -224,9 +243,13 @@
       @media (max-height: 460px) {
         .x-lk { top: calc(max(6px, env(safe-area-inset-top)) + 52px); padding: 9px; gap: 7px; border-radius: 18px; }
         .x-lk__head h3 { font-size: 18px; }
-        .x-lobby .x-lk-card { min-height: 84px; padding: 5px; gap: 4px; }
-        .x-lk-sw { min-height: 28px; }
-        .x-lk__foot { padding-top: 7px; }
+        /* botões de 44px: a grelha do cacifo perde altura, por isso os cartões
+           e as folgas encolhem o suficiente para as duas filas caberem sem
+           barra de scroll (era 84px por cartão, com 30px a mais de conteúdo). */
+        .x-lk__grid { gap: 8px; padding: 6px 3px 6px 3px; }
+        .x-lobby .x-lk-card { min-height: 72px; padding: 4px; gap: 3px; }
+        .x-lk-sw { min-height: 24px; }
+        .x-lk__foot { padding-top: 6px; gap: 6px 8px; }
         .x-lk__name { font-size: 15px; }
         .x-lobby .x-lk-btn { min-height: var(--tap); font-size: 14px; padding: 0 12px; }
       }
@@ -328,10 +351,15 @@
         .x-lobby.is-busy .x-nw { display: none; }
         .x-nw__art { height: 50px; font-size: 24px; }
         .x-mode__art { flex-basis: 32px; height: 32px; }
-        .x-sp__grid { grid-template-columns: repeat(4, 1fr); gap: 8px; }
-        .x-sp-card { padding: 5px; }
-        .x-sp-card .x-lk-sw, .x-sp-ban { min-height: 40px; }
-        .x-lobby .x-sp-card .x-lk-btn { font-size: 13px; padding: 0 4px; }
+        /* .x-lobby.is-shop vence a regra de 2 colunas mais abaixo: os quatro
+           cartões ficam numa linha só, com 204px de altura deixavam de caber. */
+        .x-lobby.is-shop .x-sp__grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+        .x-lobby.is-shop .x-sp-card { padding: 3px; gap: 2px; }
+        .x-lobby.is-shop .x-sp-card .x-lk-sw, .x-lobby.is-shop .x-sp-ban { min-height: 28px; }
+        .x-lobby.is-shop .x-sp-card .x-lk-n { font-size: 12px; }
+        .x-lobby.is-shop .x-sp-p, .x-lobby.is-shop .x-sp-need { font-size: 12px; }
+        .x-lobby.is-shop .x-sp-need { min-height: 12px; }
+        .x-lobby.is-shop .x-sp-card .x-lk-btn { font-size: 12px; padding: 0 2px; }
       }
       @media (orientation: portrait) and (max-width: 700px) {
         .x-side { top: calc(max(8px, env(safe-area-inset-top)) + 104px); }
@@ -649,6 +677,46 @@
         .x-lobby .acc-pill { max-width: 140px; font-size: 13px; }
         .acc-view { gap: 8px; }
         .x-lobby .acc-box .x-net-input--name { min-height: var(--tap); }
+      }
+      /* ---- barra de topo do lobby: não sai do ecrã nem colide ----
+         Os chips tinham largura livre ("500" / "V" partiam-se em duas linhas) e
+         as abas encolhiam até "HALL DA FAMA" ficar em três linhas — a 1024x768
+         a pílula da conta saía 70px fora do ecrã. Agora os chips têm largura
+         mínima própria e o nome do jogador absorve o resto com reticências. */
+      .x-lb-top { min-width: 0; flex-wrap: nowrap; }
+      .x-lb-tabs, .x-lb-me { flex: 0 1 auto; min-width: 0; }
+      .x-lb-tabs button { white-space: nowrap; }
+      .x-lb-me > * { flex: 0 0 auto; }
+      .x-lb-name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .x-lb-lvl, .x-lb-coins, .x-lb-xpn { white-space: nowrap; }
+      @media (max-width: 1180px) {
+        .acc-hof-t { display: none; }
+        #lbHofTab::before { margin-right: 0; }
+        .x-lb-logo { font-size: 21px; }
+      }
+      /* tablet/retrato até 1024px: o nome sai e, em retrato, as abas passam para
+         uma linha só delas; o --x-top-h é medido em JS (ver lobbyTop), por isso
+         os botões laterais e os painéis descem sozinhos. */
+      @media (max-width: 1024px) and (min-height: 500px) {
+        .x-lb-name { display: none; }
+      }
+      @media (orientation: portrait) and (min-width: 600px) and (max-width: 1024px) {
+        .x-lb-top { flex-wrap: wrap; row-gap: 8px; }
+        .x-lb-tabs { order: 3; flex: 0 0 100%; }
+        .x-lb-me { margin-left: auto; }
+      }
+      /* ---- coluna da esquerda em paisagem baixa ----
+         A segunda coluna (à direita dos separadores) empilha troféu, Mapa e
+         Instalar: a 844x390 e 667x375 o Mapa caía exatamente em cima do troféu
+         do Hall da Fama. `--pl` não existia aqui, o que tornava inválidas as
+         regras antigas (left: var(--pl)) e atirava os botões para a posição
+         estática. */
+      @media (orientation: landscape) and (max-height: 499px) {
+        .x-lobby { --pl: var(--sl); }
+        .x-lobby .x-lb-tabs #lbHofTab { top: 0; }
+        .x-lobby .x-map-btn, .x-lobby .pwa-btn:not([hidden]) ~ .x-map-btn {
+          left: calc(var(--sl) + var(--rw) + 12px); top: calc(var(--rt) + 56px); }
+        .x-lobby .pwa-btn { left: calc(var(--sl) + var(--rw) + 12px); top: calc(var(--rt) + 112px); }
       }
     </style>
   </head>
