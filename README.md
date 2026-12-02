@@ -57,7 +57,7 @@ Em 4G/5G a ligação directa entre telemóveis falha com NAT simétrico ou CGNAT
 2. `GET /api/turn` → `{"urls":"…","username":"…","credential":"…"}` — a via correcta, com credenciais curtas geradas no servidor;
 3. nenhuma — fica só STUN (`stun.cloudflare.com` e `stun.l.google.com`) e o online pode não ligar fora de Wi-Fi.
 
-Sem credenciais próprias não há TURN: escolhe um serviço (Cloudflare Calls, Metered, Twilio) e liga-o por uma das duas vias acima.
+Sem credenciais próprias não há TURN: o serviço usado aqui é o Turnix (plano gratuito) e liga-o a segunda via; para outro fornecedor com credenciais fixas, ver a secção seguinte.
 
 ## Progresso do jogador
 
@@ -91,15 +91,18 @@ O workflow inclui um passo de guarda que aborta o deploy quando não existe
 ## TURN (credenciais reais)
 
 `GET /api/turn` devolve credenciais TURN prontas para o `RTCPeerConnection`:
-`{urls, username, credential}`, guardadas em cache no KV durante 12 horas.
+`{urls, username, credential}`, com todas as URLs TURN das mesmas credenciais —
+UDP e TCP na 3478 e TLS na 443, que é o que atravessa redes restritivas. A
+credencial fica em cache no KV até 5 minutos antes de expirar.
 
-Fornecedor por omissão: **Metered Open Relay** — 20 GB/mês grátis, sem cartão.
-Variáveis de ambiente do projeto Pages (produção e preview):
+Fornecedor: **Turnix** — plano gratuito, sem cartão. Variáveis de ambiente do
+projeto Pages (produção e preview):
 
 | Variável | Onde se obtém |
 | --- | --- |
-| `METERED_API_KEY` | dashboard.metered.ca → app → API key |
-| `METERED_APP` | o subdomínio da app em `metered.live` (por omissão `balaperdida`) |
+| `TURNIX_API_TOKEN` | turnix.io → projeto → **API Tokens** → Create new API Token |
+| `TURN_TTL` *(opcional)* | segundos de validade da credencial (por omissão 3600) |
+| `TURN_REGION` *(opcional)* | região preferida; o plano free só serve regiões *trial* |
 
 Também aceita qualquer fornecedor com credenciais fixas:
 
@@ -108,9 +111,11 @@ Também aceita qualquer fornecedor com credenciais fixas:
 | `TURN_URLS` | `turn:host:3478?transport=udp,turns:host:5349` |
 | `TURN_USERNAME`, `TURN_CREDENTIAL` | do fornecedor |
 
-Sem configuração, `/api/turn` responde `503 {"err":"turn não configurado"}` e o
-cliente segue com STUN apenas (o jogo funciona, só não atravessa NAT simétrico
-nem CGNAT). `TURN_API_URL` existe só para testes locais.
+Sem configuração, `/api/turn` responde `503 {"err":"turn não configurado"}`; se o
+fornecedor falhar, `502`; se a quota do plano grátis acabar, `503 {"err":"turn
+limite de tráfego atingido"}`. Em todos os casos o cliente segue com STUN apenas
+(o jogo funciona, só não atravessa NAT simétrico nem CGNAT). `TURN_API_URL`
+existe só para testes locais.
 
-A Cloudflare Realtime TURN (1 TB/mês) exige faturação com cartão; por isso não é
-o caminho aqui.
+Descartados por exigirem cartão: Cloudflare Realtime TURN e o plano gratuito do
+Metered. O código já não os lê.
