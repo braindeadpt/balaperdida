@@ -3024,7 +3024,8 @@
           }
           if (bmbPlantOn) {
             if (asClient && !bmbPlantStartSent) bmbPlantStartSent = netSend({ t: "synPlant", r: synRound, ph: "start" });
-            if (Math.hypot(pl.x - bmbPlantX, pl.y - bmbPlantY) > 10 || pl.hp < bmbPlantHp) { bmbHumanPlantT = 0; bmbPlantX = pl.x; bmbPlantY = pl.y; bmbPlantHp = pl.hp; }
+            // mexer ou levar dano reinicia o plantio e obriga o anfitrião a fixar nova âncora
+            if (Math.hypot(pl.x - bmbPlantX, pl.y - bmbPlantY) > 10 || pl.hp < bmbPlantHp) { bmbHumanPlantT = 0; bmbPlantX = pl.x; bmbPlantY = pl.y; bmbPlantHp = pl.hp; bmbPlantStartSent = false; }
             else bmbHumanPlantT += dt;
             if (bmbHumanPlantT >= bmbPlantLen) {
               bmbPlantOn = false; bmbHumanPlantT = 0;
@@ -5843,6 +5844,10 @@
           hud();
         });
         // anfitrião ← cliente: início/fim do plantio; validar portador, equipa, zona, imobilidade e os 3 s
+        // recusa avisa o cliente, para ele libertar o pedido e poder repetir sem largar a tecla
+        function synPlantKo(conn, r) {
+          if (conn && conn.open) { try { conn.send({ t: "synPlantKo", r: r }); } catch (e) {} }
+        }
         netOn("synPlant", function (m, conn) {
           if (!synIsHost() || !conn || phase !== "play" || m.r !== round || bmbState !== "carried") return;
           var by = null;
@@ -5850,15 +5855,21 @@
           if (!by || !by.alive || by.team !== "tr" || !by.bmbCarrier) return;
           var ph = String(m.ph || "end"), now = synNow();
           if (ph === "start") { by.synPlantS = { t: now, x: null, y: null, hp: by.hp, moved: false, zoneSince: 0 }; return; }
-          if (ph !== "end" || !by.synPlantS) return;
+          if (ph !== "end" || !by.synPlantS) { synPlantKo(conn, m.r); return; }
           var elapsed = now - by.synPlantS.t;
-          if (elapsed < bmbPlantLen - 0.5 || elapsed > bmbPlantLen + 4) return;
-          if (by.synPlantS.moved || by.hp < by.synPlantS.hp) return;
-          if (!by.synPlantS.zoneSince || now - by.synPlantS.zoneSince < bmbPlantLen - 0.5) return;
+          // o mínimo é o que conta; o máximo é só uma folga larga para clientes lentos
+          if (elapsed < bmbPlantLen - 0.5 || elapsed > bmbPlantLen + 30) { synPlantKo(conn, m.r); return; }
+          if (by.synPlantS.moved || by.hp < by.synPlantS.hp) { synPlantKo(conn, m.r); return; }
+          if (!by.synPlantS.zoneSince || now - by.synPlantS.zoneSince < bmbPlantLen - 0.5) { synPlantKo(conn, m.r); return; }
           var px = by.synTx == null ? by.x : by.synTx, py = by.synTy == null ? by.y : by.synTy;
-          if (!bmbInZoneNet(px, py, bmbSite)) return;
+          if (!bmbInZoneNet(px, py, bmbSite)) { synPlantKo(conn, m.r); return; }
           by.synPlantS = null;
           bmbPlant(by);
+        });
+        // cliente ← anfitrião: plantio recusado — repor os pedidos para o cliente poder tentar outra vez
+        netOn("synPlantKo", function (m) {
+          if (!synIsClient() || (m.r | 0) !== synRound) return;
+          bmbPlantSent = false; bmbPlantStartSent = false; bmbPlantOn = false; bmbHumanPlantT = 0;
         });
         // anfitrião ← cliente: o humano remoto mantém (ou largou) o desarme
         netOn("synD", function (m, conn) {
