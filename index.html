@@ -5500,7 +5500,7 @@
           if (netState.role === "client" && synBombPend && synBombPend.r === round) synBomb(synBombPend.c, synBombPend.z);
           synGraceT = netState.role === "client" ? SYN_GRACE : 0;
           if (round === 1) synStats = {};
-          synBLast = bmbState; synBT = 0; synDefSent = false;
+          synBLast = bmbState; synBLastC = bmbCarrierU ? bmbCarrierU.synK : ""; synBT = 0; synDefSent = false;
           if (netState.role === "host") netBroadcast(synGMsg());
           hud();
         }
@@ -5521,7 +5521,7 @@
           netBroadcast({ t: "synR", w: winner, s: { ct: score.ct, tr: score.tr }, r: round, st: synStats });
         }
         // ---- 6B-2: tiros, dano, mortes e bomba (o anfitrião decide o dano) ----
-        var synStats = {}, synBLast = "", synBT = 0, synDefSent = false;
+        var synStats = {}, synBLast = "", synBLastC = "", synBT = 0, synDefSent = false;
         // tiro local → rede: cliente envia o do seu jogador; anfitrião difunde o seu e os dos bots
         function synOnShot(u, a) {
           var m = { t: "synF", k: u.synK, a: Math.round(a * 1000) / 1000, r: synRound };
@@ -5538,16 +5538,20 @@
           u.synAmmo--; u.synLastF = now;
           if (u.synAmmo <= 0) u.synReloadAt = now + 2;
           u.synShots = (u.synShots || []).filter(function (q) { return now - q.t < 1.5; });
-          u.synShots.push({ t: now, a: a });
+          // a posição alvo mais recente do cliente é a origem autoritativa do tiro;
+          // se o jogador se mexer depois de disparar, o acerto continua a ser validado daí
+          u.synShots.push({ t: now, a: a, x: u.synTx == null ? u.x : u.synTx, y: u.synTy == null ? u.y : u.synTy });
           return true;
         }
         function synTakeShot(u, v, hs) {
-          var now = synNow(), d = Math.hypot(v.x - u.x, v.y - u.y);
-          if (d > 780 || rayHit(u.x, u.y, v.x, v.y)) return false;
+          var now = synNow();
           u.synShots = (u.synShots || []).filter(function (q) { return now - q.t < 1.5; });
-          var want = Math.atan2(v.y - u.y, v.x - u.x);
           for (var i = u.synShots.length - 1; i >= 0; i--) {
-            var q = u.synShots[i], diff = Math.abs(botAngDiff(q.a, want));
+            var q = u.synShots[i];
+            var sx = typeof q.x === "number" ? q.x : u.x, sy = typeof q.y === "number" ? q.y : u.y;
+            var d = Math.hypot(v.x - sx, v.y - sy);
+            if (d > 780 || rayHit(sx, sy, v.x, v.y)) continue;
+            var want = Math.atan2(v.y - sy, v.x - sx), diff = Math.abs(botAngDiff(q.a, want));
             var tol = Math.atan((v.r + 8) / Math.max(30, d)) + 0.12;
             var hsTol = Math.atan((v.r * 0.35 + 3) / Math.max(30, d)) + 0.03;
             if (diff <= tol && (!hs || diff <= hsTol)) { u.synShots.splice(i, 1); return true; }
@@ -5598,10 +5602,13 @@
         // anfitrião: estado da bomba quando muda e a cada ~1 s plantada
         function synBCheck(dt) {
           synBT += dt;
-          if (bmbState === synBLast && !(bmbState === "planted" && synBT >= 1)) return;
-          synBLast = bmbState; synBT = 0;
+          // recolher a bomba na mesma frame em que o portador morre mantém o estado "carried";
+          // o que muda é o portador, por isso ele também faz parte da assinatura difundida
+          var carrierK = bmbCarrierU ? bmbCarrierU.synK : "";
+          if (bmbState === synBLast && carrierK === synBLastC && !(bmbState === "planted" && synBT >= 1)) return;
+          synBLast = bmbState; synBLastC = carrierK; synBT = 0;
           netBroadcast({ t: "synB", st: bmbState, x: synR(bmbX), y: synR(bmbY), bt: Math.round(bmbT * 10) / 10,
-            site: zones.indexOf(bmbSite), c: bmbCarrierU ? bmbCarrierU.synK : "" });
+            site: zones.indexOf(bmbSite), c: carrierK });
         }
         // anfitrião: desarme de 5 s pelos humanos remotos que mantêm E / DESARMAR
         function synDefStep(dt) {

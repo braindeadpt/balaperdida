@@ -42,9 +42,15 @@ apanha-tudo, e `/api/*` nunca cai no fallback do SPA.
 
 ## CORS e desenvolvimento local
 
-Todas as respostas JSON das Functions incluem `access-control-allow-origin: *` e
+As respostas JSON de conta/ranking incluem `access-control-allow-origin: *` e
 `OPTIONS` responde `204` com `content-type`/`authorization` permitidos. Isto
 permite correr o cliente em `http://localhost:*` contra a API publicada.
+
+`/api/turn` é a exceção porque devolve credenciais de relay: em produção é
+usado em same-origin e, para desenvolvimento, só devolve CORS quando o `Origin`
+é `http://localhost:*`, `http://127.0.0.1:*` ou `http://[::1]:*`, ecoando essa
+origem com `vary: origin`. Sites arbitrários não conseguem ler as credenciais
+no browser por causa deste endpoint.
 
 O modelo de autenticação usa bearer tokens enviados explicitamente em
 `Authorization`; não há cookies nem credenciais de browser anexadas
@@ -125,5 +131,5 @@ bown:["caveira","leao"], stats:{kills:74, deaths:21, hs:49, wins:8, matches:8}}}
    Nota: o `PUT` aceitou `lvl: 9999` e moedas até 1e8, portanto a economia não é
    validada de forma séria — qualquer cliente pode forjar nível e ranking.
 2. Se `own`/`eq`/`banner` inválidos quebram a interface (armazenam-se como vêm).
-3. Sem rate limiting. CORS/`OPTIONS` passaram a existir para desenvolvimento local; avaliar restrição por origem se o modelo de autenticação mudar.
+3. Sem rate limiting. CORS/`OPTIONS` existem para desenvolvimento local; `/api/turn` já restringe origens, mas o abuso por clientes não-browser e a quota do relay continuam a precisar de rate limiting/Turnstile.
 4. Limite do ranking: o servidor devolve todos; o cliente mostra 20.
