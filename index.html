@@ -385,6 +385,16 @@
       @media (orientation: portrait) and (max-width: 539px) and (min-height: 554px) {
         .x-lobby.is-shop .x-sp { top: calc(var(--x-top-h) + 8px); bottom: max(14px, env(safe-area-inset-bottom)); height: auto; }
       }
+      /* 320px de largura (iPhone SE de 1.ª geração): o painel deixa 260px de
+         grelha e as duas filas compactas pedem 308px. A linha da raridade custa
+         22px por cartão (44px), o "Faltam" 16px (32px) e o cabeçalho, que parte
+         em três linhas, outros 26px: abaixo de 340px saem os três e sobram ~7px. */
+      @media (max-width: 339px) {
+        .x-lobby.is-shop .x-sp-card .x-sp-r { display: none; }
+        .x-lobby.is-shop .x-sp-card .x-sp-need { display: none; }
+        .x-lobby.is-shop .x-lk__head h3 { font-size: 17px; white-space: nowrap; }
+        .x-lobby.is-shop .x-lk__head small { font-size: 11px; white-space: nowrap; }
+      }
       /* cartões compactos: em qualquer faixa em que as duas filas de 220px ainda
          não cabem (≤645px de altura, e retrato estreito até 743px, onde o painel
          só tem 390px de grelha a 375x667) */
