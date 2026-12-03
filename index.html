@@ -332,6 +332,7 @@
       .x-sp__grid { flex: 1; min-height: 0; overflow: auto; -webkit-overflow-scrolling: touch; display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; align-content: start; padding: 6px 6px 8px 4px; }
       .x-sp-card { --rc: #a7b0bd; display: flex; flex-direction: column; gap: 5px; padding: 7px; border: 3px solid var(--rc); border-radius: 14px; text-align: center;
         background: radial-gradient(circle at 50% 25%, rgba(255,255,255,.2), rgba(255,255,255,0) 65%), #2a1673; box-shadow: 0 4px 0 #1b0f45; }
+      .x-sp-card[hidden] { display: none; }
       .x-sp-card .x-lk-sw { min-height: 56px; }
       .x-sp-ban { flex: 1; min-height: 56px; display: grid; place-items: center; border-radius: 10px; border: 2px solid rgba(0,0,0,.35); background: var(--ban); font-size: 26px; font-style: normal; }
       .x-sp-r { display: block; border-radius: 8px; background: var(--rc); color: #1b0f45; font-size: 12px; line-height: 1; padding: 4px 3px; }
@@ -2831,7 +2832,7 @@
         var bmbState = "carried", bmbSite = null, bmbCarrierU = null, bmbFetchU = null, bmbX = 0, bmbY = 0;
         var bmbT = bmbFuseLen, bmbPlantT = 0, bmbBeepT = 0, bmbBeepAt = 0, bmbFlashAt = -1e9, bmbFrame = 0;
         var bmbDefT = 0, bmbDefOn = false, bmbDefX = 0, bmbDefY = 0, bmbDefHp = 0, bmbBotDefU = null, bmbBotDefT = 0;
-        var bmbBtnHeld = false, bmbUiOn = false, bmbUiPlant = false, bmbPlantSent = false,
+        var bmbBtnHeld = false, bmbUiOn = false, bmbUiPlant = false, bmbPlantSent = false, bmbPlantStartSent = false,
           bmbHumanPlantT = 0, bmbPlantOn = false, bmbPlantX = 0, bmbPlantY = 0, bmbPlantHp = 0;
         var bmbBtnEl = document.getElementById("bmbBtn"), bmbPromptEl = document.getElementById("bmbPrompt"),
           bmbPromptTxt = document.getElementById("bmbPromptTxt"), bmbBarEl = document.getElementById("bmbBar");
@@ -2845,6 +2846,8 @@
         bmbBtnEl.addEventListener("contextmenu", function (e) { e.preventDefault(); });
 
         function bmbInZone(x, y, z) { return !!z && x > z.x && x < z.x + z.w && y > z.y && y < z.y + z.h; }
+        // validação online: 16px de margem para o atraso normal das posições remotas
+        function bmbInZoneNet(x, y, z) { return !!z && x > z.x - 16 && x < z.x + z.w + 16 && y > z.y - 16 && y < z.y + z.h + 16; }
         function bmbZonePoint(z) {
           for (var i = 0; i < 60; i++) {
             var qx = z.x + 40 + Math.random() * (z.w - 80), qy = z.y + 40 + Math.random() * (z.h - 80);
@@ -2877,13 +2880,17 @@
           bmbState = "carried"; bmbSite = zones[Math.random() < 0.5 ? 0 : 1];
           bmbT = bmbFuseLen; bmbPlantT = 0; bmbBeepT = 0; bmbBeepAt = 0; bmbFlashAt = -1e9;
           bmbDefT = 0; bmbDefOn = false; bmbBotDefU = null; bmbBotDefT = 0; bmbFetchU = null;
-          bmbHumanPlantT = 0; bmbPlantOn = false; bmbPlantSent = false;
-          var trs = units.filter(function (u) { return u.team === "tr" && u.alive; });
-          bmbCarrierU = trs.length ? trs[Math.floor(Math.random() * trs.length)] : null;
-          if (bmbCarrierU) {
-            bmbCarrierU.bmbCarrier = true; bmbX = bmbCarrierU.x; bmbY = bmbCarrierU.y;
-            // segue um percurso que acaba no local escolhido
-            bmbCarrierU.path = routes["tr" + bmbSite.n + (Math.random() < 0.5 ? "" : "2")]; bmbCarrierU.wp = 0; bmbCarrierU.bmbRoute = true;
+          bmbHumanPlantT = 0; bmbPlantOn = false; bmbPlantSent = false; bmbPlantStartSent = false;
+          // no cliente o anfitrião anuncia o portador em synG/synB; escolher já aqui
+          // podia mostrar um prompt de plantio errado até chegar a correção da rede
+          if (!synIsClient()) {
+            var trs = units.filter(function (u) { return u.team === "tr" && u.alive; });
+            bmbCarrierU = trs.length ? trs[Math.floor(Math.random() * trs.length)] : null;
+            if (bmbCarrierU) {
+              bmbCarrierU.bmbCarrier = true; bmbX = bmbCarrierU.x; bmbY = bmbCarrierU.y;
+              // segue um percurso que acaba no local escolhido
+              bmbCarrierU.path = routes["tr" + bmbSite.n + (Math.random() < 0.5 ? "" : "2")]; bmbCarrierU.wp = 0; bmbCarrierU.bmbRoute = true;
+            }
           }
           bmbHeld(false); bmbUi(false, 0);
         }
@@ -2986,7 +2993,7 @@
           endRound("tr");
         }
         function bmbUi(on, p, plant) {
-          plant = !!plant;
+          on = !!on; plant = !!plant;
           if (on !== bmbUiOn || plant !== bmbUiPlant) {
             bmbUiOn = on; bmbUiPlant = plant;
             bmbPromptEl.classList.toggle("is-on", on);
@@ -3001,20 +3008,28 @@
           bmbBarEl.style.width = Math.round(p * 100) + "%";
           bmbBtnEl.style.setProperty("--bmb-p", p.toFixed(3));
         }
-        // plantar como humano TR: local no anfitrião/solo; no cliente, o anfitrião valida o pedido final
+        // plantar como humano TR: local no anfitrião/solo; no cliente, o anfitrião valida início, fim e os 3 s
         function bmbHumanPlantStep(dt, asClient) {
-          if (bmbState !== "carried") { bmbPlantOn = false; bmbHumanPlantT = 0; return false; }
-          var pl = player, can = !!pl && pl.alive && pl.team === "tr" && pl.bmbCarrier && bmbInZone(pl.x, pl.y, bmbSite);
+          if (bmbState !== "carried") {
+            bmbPlantOn = false; bmbHumanPlantT = 0;
+            if (bmbUiOn && bmbUiPlant) bmbUi(false, 0, true);
+            return false;
+          }
+          var pl = player, can = !!(pl && pl.alive && pl.team === "tr" && pl.bmbCarrier && bmbInZone(pl.x, pl.y, bmbSite));
           var holding = can && (keys.e || bmbBtnHeld);
           if (holding && !bmbPlantOn) { bmbPlantOn = true; bmbHumanPlantT = 0; bmbPlantX = pl.x; bmbPlantY = pl.y; bmbPlantHp = pl.hp; }
-          else if (!holding) { bmbPlantOn = false; bmbHumanPlantT = 0; }
+          else if (!holding) {
+            bmbPlantOn = false; bmbHumanPlantT = 0;
+            bmbPlantSent = false; bmbPlantStartSent = false;
+          }
           if (bmbPlantOn) {
+            if (asClient && !bmbPlantStartSent) bmbPlantStartSent = netSend({ t: "synPlant", r: synRound, ph: "start" });
             if (Math.hypot(pl.x - bmbPlantX, pl.y - bmbPlantY) > 10 || pl.hp < bmbPlantHp) { bmbHumanPlantT = 0; bmbPlantX = pl.x; bmbPlantY = pl.y; bmbPlantHp = pl.hp; }
             else bmbHumanPlantT += dt;
             if (bmbHumanPlantT >= bmbPlantLen) {
               bmbPlantOn = false; bmbHumanPlantT = 0;
               if (asClient) {
-                if (!bmbPlantSent) { bmbPlantSent = true; netSend({ t: "synPlant", r: synRound }); }
+                if (!bmbPlantSent) bmbPlantSent = netSend({ t: "synPlant", r: synRound, ph: "end" });
               } else bmbPlant(pl);
             }
           }
@@ -5414,7 +5429,7 @@
         // o anfitrião corre os bots e decide as rondas; cada cliente envia o seu jogador e recebe o resto
         var synEndOk = false, synPT = 0, synST = 0, synWaitT = 0;
         // synRound: a ronda a que pertencem as unidades locais (no anfitrião, em "wait" round já avançou)
-        var synRound = 0, synGraceT = 0, synAskT = 0, SYN_ASK = 9, SYN_GRACE = 0.6;
+        var synRound = 0, synGraceT = 0, synAskT = 0, SYN_ASK = 9, SYN_GRACE = 0.6, synBombPend = null;
         function synGMsg() {
           return { t: "synG", r: round, s: { ct: score.ct, tr: score.tr }, seed: netState.seed, map: mapId,
             c: bmbCarrierU ? bmbCarrierU.synK : "", z: zones.indexOf(bmbSite) };
@@ -5481,6 +5496,7 @@
           } finally { Math.random = synRand; }
           synPT = 0; synST = 0; synWaitT = 0; synAskT = 0;
           synRound = round;
+          if (netState.role === "client" && synBombPend && synBombPend.r === round) synBomb(synBombPend.c, synBombPend.z);
           synGraceT = netState.role === "client" ? SYN_GRACE : 0;
           if (round === 1) synStats = {};
           synBLast = bmbState; synBT = 0; synDefSent = false;
@@ -5495,6 +5511,7 @@
           if (!u || u === bmbCarrierU) return;
           if (bmbCarrierU) bmbCarrierU.bmbCarrier = false;
           bmbCarrierU = u; u.bmbCarrier = true; bmbX = u.x; bmbY = u.y;
+          if (bmbUiOn && bmbUiPlant) bmbUi(false, 0, true);
         }
         function synOnEnd(winner) {
           if (!synIsHost()) return;
@@ -5673,6 +5690,14 @@
             if (Math.hypot(nx - u.x, ny - u.y) > maxD) return; // teletransporte/velocidade impossível
           }
           u.synPosT = now;
+          if (u.synPlantS) {
+            // posições seguintes ao pedido de início: a primeira serve de âncora;
+            // mexer mais de 16px ou sair da zona interrompe o plantio no anfitrião
+            if (u.synPlantS.x === null) { u.synPlantS.x = nx; u.synPlantS.y = ny; }
+            else if (Math.hypot(nx - u.synPlantS.x, ny - u.synPlantS.y) > 16) u.synPlantS.moved = true;
+            if (bmbInZoneNet(nx, ny, bmbSite)) { if (!u.synPlantS.zoneSince) u.synPlantS.zoneSince = now; }
+            else u.synPlantS.zoneSince = 0;
+          }
           synTarget(u, nx, ny, na / 100); // vida e morte: só o anfitrião decide
         });
         // anfitrião ← cliente: recarga manual. Só conta passado o tempo real de recarregar.
@@ -5740,8 +5765,9 @@
           if (typeof m.seed === "number") netState.seed = m.seed;
           var synMapFix = typeof m.map === "string" && MAPS.hasOwnProperty(m.map) && m.map !== mapId;
           if (synMapFix) mapSet(m.map); // cliente atrasado: o mapa do anfitrião manda
-          if (phase === "lobby") return; // a 1.ª ronda é construída por leaveLobby com a mesma semente
           var r = m.r | 0;
+          synBombPend = { r: r || 1, c: String(m.c || ""), z: typeof m.z === "number" ? m.z : -1 };
+          if (phase === "lobby") return; // a 1.ª ronda ainda não tem units; synStartRound aplica synBombPend
           if (phase === "over") { if (r !== 1) return; } // só uma nova partida tira do fim de jogo
           else if (r < synRound) return; // synG atrasado de uma ronda antiga
           synAskT = 0;
@@ -5816,13 +5842,22 @@
           }
           hud();
         });
-        // anfitrião ← cliente: pedido de plantar; validar portador, equipa, posição e zona
+        // anfitrião ← cliente: início/fim do plantio; validar portador, equipa, zona, imobilidade e os 3 s
         netOn("synPlant", function (m, conn) {
           if (!synIsHost() || !conn || phase !== "play" || m.r !== round || bmbState !== "carried") return;
           var by = null;
           units.forEach(function (u) { if (u.synRemote && u.synId === conn.peer) by = u; });
           if (!by || !by.alive || by.team !== "tr" || !by.bmbCarrier) return;
-          if (!bmbInZone(by.x, by.y, bmbSite)) return;
+          var ph = String(m.ph || "end"), now = synNow();
+          if (ph === "start") { by.synPlantS = { t: now, x: null, y: null, hp: by.hp, moved: false, zoneSince: 0 }; return; }
+          if (ph !== "end" || !by.synPlantS) return;
+          var elapsed = now - by.synPlantS.t;
+          if (elapsed < bmbPlantLen - 0.5 || elapsed > bmbPlantLen + 4) return;
+          if (by.synPlantS.moved || by.hp < by.synPlantS.hp) return;
+          if (!by.synPlantS.zoneSince || now - by.synPlantS.zoneSince < bmbPlantLen - 0.5) return;
+          var px = by.synTx == null ? by.x : by.synTx, py = by.synTy == null ? by.y : by.synTy;
+          if (!bmbInZoneNet(px, py, bmbSite)) return;
+          by.synPlantS = null;
           bmbPlant(by);
         });
         // anfitrião ← cliente: o humano remoto mantém (ou largou) o desarme
