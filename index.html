@@ -378,10 +378,18 @@
       @media (orientation: portrait) and (min-width: 540px) and (max-width: 700px) and (max-height: 860px) {
         .x-lobby.is-shop .x-sp__grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
       }
+      /* retrato estreito: a 375x667 a barra ocupa 156px e o painel começava a
+         207px — 51px vazios por cima, porque a altura de 62% o empurrava para
+         baixo. Sobe para debaixo da barra e ganha esses 51px, que com os
+         cartões compactos tiram os 120px de barra da grelha. */
+      @media (orientation: portrait) and (max-width: 539px) and (min-height: 554px) {
+        .x-lobby.is-shop .x-sp { top: calc(var(--x-top-h) + 8px); bottom: max(14px, env(safe-area-inset-bottom)); height: auto; }
+      }
       /* cartões compactos: em qualquer faixa em que as duas filas de 220px ainda
-         não cabem (≤560px, e 561–645px onde o painel estreito dos ecrãs largos
-         só tem 382px de grelha a 561px de altura) */
-      @media (max-height: 645px) {
+         não cabem (≤645px de altura, e retrato estreito até 743px, onde o painel
+         só tem 390px de grelha a 375x667) */
+      @media (max-height: 645px),
+             (orientation: portrait) and (max-width: 539px) and (max-height: 743px) {
         .x-lobby.is-shop .x-sp-card { padding: 3px; gap: 2px; }
         .x-lobby.is-shop .x-sp-card .x-lk-sw, .x-lobby.is-shop .x-sp-ban { min-height: 28px; }
         .x-lobby.is-shop .x-sp-card .x-lk-n { font-size: 12px; }
