@@ -1,4 +1,4 @@
-import { json, notFound } from "./_lib.js";
+import { json, notFound, preflight } from "./_lib.js";
 
 // GET /api/turn -> {urls, username, credential}
 //
@@ -113,6 +113,7 @@ function fromStatic(env) {
 }
 
 export async function onRequest({ request, env }) {
+  if (request.method === "OPTIONS") return preflight();
   if (request.method !== "GET") return notFound();
   if (!env.TURNIX_API_TOKEN && !(env.TURN_URLS && env.TURN_USERNAME && env.TURN_CREDENTIAL)) {
     return json({ err: "turn não configurado" }, 503);

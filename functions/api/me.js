@@ -1,9 +1,10 @@
-import { json, notFound, expired, session, normalizeProfile, isValidProfile, putTop, readBody } from "./_lib.js";
+import { json, notFound, preflight, expired, session, normalizeProfile, isValidProfile, putTop, readBody } from "./_lib.js";
 
 // GET /api/me -> {name, profile}
 // PUT /api/me {profile} -> {name, profile} normalizado
 // Corpo inválido -> 400 (o servidor antigo respondia 200 e apagava o perfil)
 export async function onRequest({ request, env }) {
+  if (request.method === "OPTIONS") return preflight();
   const s = await session(request, env);
   if (!s) return expired();
 

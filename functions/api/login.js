@@ -1,7 +1,8 @@
-import { json, notFound, expired, nameKey, hashPass, newToken, readBody } from "./_lib.js";
+import { json, notFound, preflight, expired, nameKey, hashPass, newToken, readBody } from "./_lib.js";
 
 // POST /api/login {name, pass} -> {name, profile, token}
 export async function onRequest({ request, env }) {
+  if (request.method === "OPTIONS") return preflight();
   if (request.method !== "POST") return notFound();
   const body = await readBody(request);
   const name = typeof body.name === "string" ? body.name.trim() : "";
