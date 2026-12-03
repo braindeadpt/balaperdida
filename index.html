@@ -385,6 +385,19 @@
       @media (orientation: portrait) and (max-width: 539px) and (min-height: 554px) {
         .x-lobby.is-shop .x-sp { top: calc(var(--x-top-h) + 8px); bottom: max(14px, env(safe-area-inset-bottom)); height: auto; }
       }
+      /* retrato baixo (≤560px de altura, o que o Safari do iPhone deixa a
+         375x667 com as barras): a grelha fica com ~243px e as filas compactas
+         pedem 250px. Saem a raridade, o "Faltam", a nota do rodapé e o
+         cabeçalho numa linha só — juntos dão os ~62px que faltavam. */
+      @media (orientation: portrait) and (max-width: 539px) and (max-height: 560px) {
+        .x-lobby.is-shop .x-sp-card .x-sp-r,
+        .x-lobby.is-shop .x-sp-card .x-sp-need,
+        .x-lobby.is-shop .x-sp__note { display: none; }
+        .x-lobby.is-shop .x-lk__head h3 { font-size: 17px; white-space: nowrap; }
+        .x-lobby.is-shop .x-lk__head small { font-size: 11px; white-space: nowrap; }
+        .x-lobby.is-shop .x-sp__grid { gap: 8px; padding: 4px 6px 4px 4px; }
+        .x-lobby.is-shop .x-sp-card { padding: 2px; }
+      }
       /* 320px de largura (iPhone SE de 1.ª geração): o painel deixa 260px de
          grelha e as duas filas compactas pedem 308px. A linha da raridade custa
          22px por cartão (44px), o "Faltam" 16px (32px) e o cabeçalho, que parte
@@ -394,6 +407,19 @@
         .x-lobby.is-shop .x-sp-card .x-sp-need { display: none; }
         .x-lobby.is-shop .x-lk__head h3 { font-size: 17px; white-space: nowrap; }
         .x-lobby.is-shop .x-lk__head small { font-size: 11px; white-space: nowrap; }
+      }
+      /* retrato um pouco mais alto (561–639px): a raridade já volta a caber,
+         falta é espaço para ela — as duas filas de 163px só cabem a partir de
+         ~640px. Saem o "Faltam" (16px por cartão) e a nota do rodapé, o
+         cabeçalho fica numa linha e as folgas encolhem: 20px por fila. */
+      @media (orientation: portrait) and (max-width: 539px) and (min-height: 561px) and (max-height: 639px) {
+        .x-lobby.is-shop .x-sp-card .x-sp-need,
+        .x-lobby.is-shop .x-sp__note { display: none; }
+        .x-lobby.is-shop .x-lk__head h3 { font-size: 17px; white-space: nowrap; }
+        .x-lobby.is-shop .x-lk__head small { font-size: 11px; white-space: nowrap; }
+        .x-lobby.is-shop .x-sp { gap: 6px; }
+        .x-lobby.is-shop .x-sp__grid { gap: 8px; padding: 4px 6px 4px 4px; }
+        .x-lobby.is-shop .x-sp-card { padding: 2px; }
       }
       /* cartões compactos: em qualquer faixa em que as duas filas de 220px ainda
          não cabem (≤645px de altura, e retrato estreito até 743px, onde o painel
