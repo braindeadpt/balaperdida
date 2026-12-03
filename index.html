@@ -433,6 +433,26 @@
         .x-lobby.is-shop .x-sp-need { min-height: 12px; }
         .x-lobby.is-shop .x-sp-card .x-lk-btn { font-size: 12px; padding: 0 2px; }
       }
+      /* cacifo em retrato baixo: o painel estava a 48% da altura e a 375x500 dava
+         125px de grelha para as duas filas de 108px (106px de barra). Sobe para
+         debaixo da barra, como a loja, e até 570px de altura os cartões ficam
+         compactos — abaixo disso a grelha voltava a precisar de mais 30px. */
+      @media (orientation: portrait) and (max-width: 700px) and (max-height: 725px) {
+        .x-lobby.is-locker .x-lk { top: calc(var(--x-top-h) + 4px); bottom: max(14px, env(safe-area-inset-bottom)); height: auto; }
+      }
+      @media (orientation: portrait) and (max-width: 700px) and (max-height: 570px) {
+        .x-lobby.is-locker .x-lk { padding: 9px; gap: 7px; }
+        .x-lk__grid { gap: 7px; padding: 4px; }
+        .x-lobby .x-lk-card { min-height: 0; padding: 3px; gap: 2px; }
+        .x-lk-sw { min-height: 22px; }
+        .x-lk-n { font-size: 11px; }
+        .x-lk-card b { font-size: 11px; padding: 3px 2px; }
+        .x-lk__head h3 { font-size: 17px; }
+        .x-lk__head small { font-size: 11px; }
+        .x-lk__foot { padding-top: 4px; gap: 4px 8px; }
+        .x-lk__name { font-size: 15px; }
+        .x-lk__rar { display: none; }
+      }
       @media (orientation: portrait) and (max-width: 700px) {
         .x-side { top: calc(max(8px, env(safe-area-inset-top)) + 104px); }
         .x-ch { width: min(236px, calc(50% - 20px)); }
