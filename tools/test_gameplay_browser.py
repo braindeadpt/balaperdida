@@ -1,0 +1,184 @@
+#!/usr/bin/env python3
+"""Smoke test de jogabilidade num browser real.
+
+Arranca um servidor estático local e um Chrome headless via CDP. Verifica que o
+jogo entra em ronda, que WASD move o jogador e que disparar consome munição.
+Não substitui testes P2P com dois clientes.
+"""
+
+import json
+import math
+import os
+import shutil
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.parse
+import urllib.request
+from pathlib import Path
+
+import requests
+import websocket
+
+ROOT = Path(__file__).resolve().parents[1]
+def free_port():
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        return sock.getsockname()[1]
+
+
+PORT = free_port()
+
+
+def fail(msg):
+    raise RuntimeError(msg)
+
+
+def wait_for(fn, timeout=10, step=0.1, what="condição"):
+    end = time.time() + timeout
+    last = None
+    while time.time() < end:
+        last = fn()
+        if last:
+            return last
+        time.sleep(step)
+    fail(f"timeout à espera de {what}; último valor: {last!r}")
+
+
+class Cdp:
+    def __init__(self, url):
+        self.ws = websocket.create_connection(url, suppress_origin=True, timeout=10)
+        self.mid = 0
+
+    def cmd(self, method, params=None):
+        self.mid += 1
+        self.ws.send(json.dumps({"id": self.mid, "method": method, "params": params or {}}))
+        while True:
+            msg = json.loads(self.ws.recv())
+            if msg.get("id") == self.mid:
+                if "error" in msg:
+                    fail(f"CDP {method}: {msg['error']}")
+                return msg.get("result", {})
+
+    def ev(self, expr):
+        res = self.cmd("Runtime.evaluate", {"expression": expr, "returnByValue": True})
+        if "exceptionDetails" in res:
+            fail(f"exceção JS: {res['exceptionDetails']}")
+        return res.get("result", {}).get("value")
+
+    def close(self):
+        self.ws.close()
+
+
+def chrome_path():
+    for name in (os.environ.get("CHROME_BIN"), "google-chrome", "chromium", "chromium-browser"):
+        if name and shutil.which(name):
+            return shutil.which(name)
+    fail("Chrome/Chromium não encontrado; define CHROME_BIN se necessário")
+
+
+def main():
+    server = subprocess.Popen(
+        [sys.executable, "-m", "http.server", str(PORT), "--bind", "127.0.0.1"],
+        cwd=ROOT,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    profile = tempfile.mkdtemp(prefix="bp-chrome-")
+    chrome = subprocess.Popen(
+        [
+            chrome_path(),
+            "--headless=new",
+            "--no-sandbox",
+            "--disable-gpu",
+            "--disable-dev-shm-usage",
+            "--remote-debugging-port=0",
+            "--window-size=1280,720",
+            f"--user-data-dir={profile}",
+            "about:blank",
+        ],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    cdp = None
+    try:
+        port_file = Path(profile) / "DevToolsActivePort"
+        wait_for(lambda: port_file.exists() and port_file.read_text().strip(), 8, what="porta CDP do Chrome")
+        debug_port = int(port_file.read_text().splitlines()[0])
+        base = f"http://127.0.0.1:{debug_port}"
+        wait_for(lambda: server.poll() is None, 2, what="servidor estático")
+        urllib.request.urlopen(f"http://127.0.0.1:{PORT}/index.html", timeout=3).read(100)
+
+        url = urllib.parse.quote(f"http://127.0.0.1:{PORT}/?bpTest=1", safe="")
+        target = requests.put(f"{base}/json/new?{url}", timeout=5).json()
+        cdp = Cdp(target["webSocketDebuggerUrl"])
+        cdp.cmd("Runtime.enable")
+        cdp.cmd("Page.enable")
+
+        wait_for(lambda: cdp.ev("!!window.__bpTest"), 12, what="gancho __bpTest")
+        cdp.ev('var b=document.getElementById("onbGo");if(b)b.click();true')
+        cdp.ev('document.getElementById("lbGo").click();true')
+
+        st0 = wait_for(
+            lambda: (lambda s: s if s and s.get("phase") == "play" and s.get("player") and s["player"].get("alive") else None)(cdp.ev("window.__bpTest.state()")),
+            15,
+            what="ronda a começar",
+        )
+        if st0["player"]["ammo"] != 30:
+            fail(f"munição inicial inesperada: {st0['player']['ammo']}")
+        if st0["player"]["hp"] <= 0:
+            fail(f"HP inicial inválido: {st0['player']['hp']}")
+
+        x0, y0 = st0["player"]["x"], st0["player"]["y"]
+        cdp.ev('window.__bpTest.press("w",true);true')
+        time.sleep(0.65)
+        cdp.ev('window.__bpTest.press("w",false);true')
+        st1 = cdp.ev("window.__bpTest.state()")
+        dist = math.hypot(st1["player"]["x"] - x0, st1["player"]["y"] - y0)
+        if dist < 5:
+            fail(f"WASD não moveu o jogador o suficiente: {dist:.1f}px")
+
+        cdp.ev("window.__bpTest.fire(true);true")
+        firing = wait_for(
+            lambda: (lambda s: s if s and s.get("player") and s["player"].get("ammo", 30) < 30 else None)(cdp.ev("window.__bpTest.state()")),
+            4,
+            what="disparo consumir munição",
+        )
+        cdp.ev("window.__bpTest.fire(false);true")
+        if firing["player"]["ammo"] >= 30:
+            fail("o disparo não consumiu munição")
+
+        errors = cdp.ev("window.__bpErrors||[]") or []
+        print(json.dumps({
+            "ok": True,
+            "phase": firing["phase"],
+            "move_distance": round(dist, 1),
+            "ammo_after_fire": firing["player"]["ammo"],
+            "alive_units": firing["units"],
+            "js_errors": errors,
+        }))
+        return 0
+    finally:
+        if cdp:
+            cdp.close()
+        chrome.terminate()
+        server.terminate()
+        try:
+            chrome.wait(timeout=3)
+        except subprocess.TimeoutExpired:
+            chrome.kill()
+        try:
+            server.wait(timeout=3)
+        except subprocess.TimeoutExpired:
+            server.kill()
+        shutil.rmtree(profile, ignore_errors=True)
+
+
+if __name__ == "__main__":
+    try:
+        raise SystemExit(main())
+    except Exception as e:
+        print(f"SMOKE FAIL: {e}", file=sys.stderr)
+        raise SystemExit(1)

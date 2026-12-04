@@ -6167,6 +6167,23 @@
         netIceLoad();
         addEventListener("pagehide", function () { if (netState.role !== "off") netLeave(); });
 
+        // gancho de teste apenas em localhost: permite ao CI medir estado e simular input
+        // sem expor controlos internos na versão publicada.
+        if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && new URLSearchParams(location.search).has("bpTest")) {
+          window.__bpTest = {
+            state: function () {
+              return {
+                phase: phase, mode: mode, round: round, score: { ct: score.ct, tr: score.tr },
+                player: player ? { x: player.x, y: player.y, a: player.a, hp: player.hp, ammo: player.ammo, reload: player.reload || 0, alive: !!player.alive } : null,
+                bullets: bullets.length, units: units.filter(function (u) { return u.alive; }).length,
+                banner: !!(document.getElementById("banner") && document.getElementById("banner").style.display === "flex")
+              };
+            },
+            press: function (key, down) { keys[String(key).toLowerCase()] = !!down; },
+            fire: function (down) { fireHeld = !!down; }
+          };
+        }
+
         requestAnimationFrame(loop);
       })();
     </script>
