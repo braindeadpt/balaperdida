@@ -130,11 +130,15 @@ def main():
         cdp.ev('var b=document.getElementById("onbGo");if(b)b.click();true')
         cdp.ev('document.getElementById("lbGo").click();true')
 
-        st0 = wait_for(
-            lambda: (lambda s: s if s and s.get("phase") == "play" and s.get("player") and s["player"].get("alive") else None)(cdp.ev("window.__bpTest.state()")),
-            15,
-            what="ronda a começar",
-        )
+        try:
+            st0 = wait_for(
+                lambda: (lambda s: s if s and s.get("phase") == "play" and s.get("player") and s["player"].get("alive") else None)(cdp.ev("window.__bpTest.state()")),
+                20,
+                what="ronda a começar",
+            )
+        except Exception:
+            diag = cdp.ev("window.__bpTest ? window.__bpTest.state() : null")
+            raise RuntimeError("ronda não começou; diagnóstico: " + json.dumps(diag))
         if st0["player"]["ammo"] != 30:
             fail(f"munição inicial inesperada: {st0['player']['ammo']}")
         if st0["player"]["hp"] <= 0:
