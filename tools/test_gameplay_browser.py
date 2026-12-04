@@ -100,12 +100,21 @@ def main():
             "about:blank",
         ],
         stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
+        stderr=subprocess.PIPE,
     )
     cdp = None
     try:
         port_file = Path(profile) / "DevToolsActivePort"
-        wait_for(lambda: port_file.exists() and port_file.read_text().strip(), 8, what="porta CDP do Chrome")
+        try:
+            wait_for(lambda: port_file.exists() and port_file.read_text().strip(), 8, what="porta CDP do Chrome")
+        except Exception:
+            err = b""
+            try:
+                if chrome.poll() is not None and chrome.stderr:
+                    err = chrome.stderr.read() or b""
+            except Exception:
+                pass
+            raise RuntimeError("Chrome não arrancou. " + err.decode("utf-8", "replace")[-1200:])
         debug_port = int(port_file.read_text().splitlines()[0])
         base = f"http://127.0.0.1:{debug_port}"
         wait_for(lambda: server.poll() is None, 2, what="servidor estático")
