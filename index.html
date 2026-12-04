@@ -80,6 +80,13 @@
       .x-hud { position: fixed; top: 0; left: 0; right: 0; display: flex; justify-content: center; pointer-events: none; padding: 10px; }
       .x-bar { display: flex; gap: 14px; align-items: center; background: rgba(18,20,24,.82); border: 1px solid rgba(255,255,255,.14); border-radius: var(--r-pill); padding: 8px 16px; color: #f2f4f7; font: var(--type-small); font-family: var(--sans); }
       .x-bar b { font-family: "Geist Mono", monospace; font-weight: 400; }
+      /* 8A: em paisagem baixa a barra e o minimapa são dois painéis escuros na
+         mesma faixa e a 568x320 ficavam a 1,2 px um do outro; a barra encolhe
+         (menos gap e menos padding) e o minimapa ganha 2 px de margem: 9,2 px. */
+      @media (pointer: coarse) and (max-height: 500px) {
+        .x-hud { padding: 8px 10px; }
+        .x-bar { gap: 10px; padding: 6px 12px; }
+      }
       .x-ct { color: #6fa8ff; }
       .x-tr { color: #ff7a6b; }
       .x-clock.is-low { color: #ff453a; }
@@ -1800,7 +1807,9 @@
           var sa = xSafe(), short = innerHeight < 500, big = xMm.until > performance.now(), w, x, y;
           if (short && !big) {
             w = Math.min(innerHeight * 0.17, innerHeight * 0.26) * 48 / 28;
-            x = Math.max(10, sa.l); y = Math.max(8, sa.t); xMm.a = 0.7;
+            // paisagem baixa: ~2 px por tile, por isso o mapa vai mais opaco (as paredes
+            // não se distinguem do areão a 0.7) e afastado 2 px da orla do ecrã
+            x = Math.max(12, sa.l); y = Math.max(8, sa.t); xMm.a = 0.86;
           } else {
             w = short ? Math.min(260, innerWidth * 0.34) : Math.min(220, innerWidth * 0.34);
             x = Math.max(10, sa.l); y = Math.max(10, sa.t) + 48; xMm.a = short ? 0.82 : 0.88;
