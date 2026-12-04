@@ -942,6 +942,16 @@
         .x-lb-coins { padding: 6px 8px; }
         .x-lobby .acc-pill { max-width: 76px; padding: 0 8px; }
       }
+      /* a 260-400px de altura em ecrãs estreitos o cabeçalho não cabia: a barra
+         de XP e o rótulo "XP 0/100" saem (o nível continua lá) e o nome e o
+         botão de conta ficam com o espaço que sobra, em vez de "JOGADO..." e "En..." */
+      @media (orientation: landscape) and (max-height: 400px) and (max-width: 720px) {
+        .x-lb-logo { font-size: 16px; }
+        .x-lb-xp, .x-lb-xpn { display: none; }
+        .x-lb-lvl { padding: 4px 8px; }
+        .x-lb-name { max-width: none; flex: 1 1 auto; min-width: 0; }
+        .x-lobby .acc-pill { max-width: none; }
+      }
     </style>
   </head>
   <body class="x-in-lobby">
