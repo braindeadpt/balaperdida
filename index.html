@@ -941,21 +941,23 @@
         .x-lobby .acc-pill { max-width: 76px; padding: 0 8px; }
 
         .x-lb-tabs { position: fixed; left: var(--sl); bottom: var(--sb); top: auto; z-index: 5;
-          width: auto; flex-direction: row; gap: 4px; }
+          box-sizing: border-box; width: 192px; flex-direction: row; gap: 0; overflow: hidden;
+          background: rgba(27,15,69,.82); border: 2px solid rgba(255,255,255,.25); border-radius: 14px; }
         .x-lb-tabs button, .x-lobby .x-lb-tabs #lbHofTab {
-          position: static; width: var(--tap); min-width: var(--tap); height: var(--tap); min-height: var(--tap);
-          padding: 0; gap: 0; justify-content: center; border-radius: 50%; font-size: 0;
+          position: static; flex: 1 1 0; width: auto; min-width: 0; height: var(--tap); min-height: var(--tap);
+          padding: 0; gap: 0; justify-content: center; border: 0; border-radius: 0; box-shadow: none; font-size: 0;
         }
-        .x-lb-tabs button::before, .x-lobby .x-lb-tabs #lbHofTab::before { margin-right: 0; font-size: 7px; font-weight: 900; letter-spacing: -.04em; }
-        #lbTab::before { content: "INÍCIO"; }
+        .x-lb-tabs button + button { border-left: 1px solid rgba(255,255,255,.18); }
+        .x-lb-tabs button::before, .x-lobby .x-lb-tabs #lbHofTab::before { margin-right: 0; font-size: 8px; font-weight: 900; letter-spacing: -.04em; }
+        #lbTab::before { content: "LOBBY"; }
         #lbLockTab::before { content: "CACIFO"; }
         #lbShopTab::before { content: "LOJA"; }
-        #lbHofTab::before { content: "TOP"; }
+        #lbHofTab::before { content: "HALL"; }
 
         .x-lobby .x-ch, .x-lobby .x-ch.is-open { position: fixed; left: calc(var(--sl) + 196px); top: auto; bottom: var(--sb); z-index: 5;
           width: var(--tap); height: var(--tap); }
         .x-lobby .x-ch .x-side__tg { width: var(--tap); height: var(--tap); min-height: var(--tap); padding: 0; justify-content: center; border-radius: 50%; }
-        .x-ch .x-side__tg::before { content: "METAS"; font-size: 7px; font-weight: 900; letter-spacing: -.04em; }
+        .x-ch .x-side__tg::before { content: "METAS"; font-size: 8px; font-weight: 900; letter-spacing: -.04em; }
         .x-ch .x-side__tg .x-side__ico { display: none; }
         .x-ch .x-side__tg .x-side__t { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
         .x-ch .x-side__tg b { top: -6px; right: -6px; }
