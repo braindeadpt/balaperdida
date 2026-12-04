@@ -927,8 +927,8 @@
       .x-lb-panel { box-sizing: border-box; }
       /* telemóvel deitado muito baixo (568x320): em vez de uma coluna de
          botões espalhados, a navegação vira uma doca discreta no canto inferior
-         esquerdo. Só ficam navegação, Hall da Fama, Desafios e Ajuda; instalar,
-         mapa, novidades e dança saem deste tamanho para não taparem a cena. */
+         esquerdo. Novidades e dança saem deste tamanho; Mapa e Instalar ficam,
+         encostados à coluna da esquerda por cima da doca (ver abaixo). */
       @media (orientation: landscape) and (max-height: 360px) {
         .x-lobby { --rt: calc(var(--st) + 54px); --rw: 110px; }
         .x-lb-logo { font-size: 18px; }
@@ -970,8 +970,22 @@
           border-radius: 0 14px 14px 0; border-left-color: rgba(255,255,255,.18); font-size: 0; }
         .x-lobby .x-lb-helpbtn__ico { flex-basis: 24px; width: 24px; height: 24px; font-size: 13px; }
 
-        .x-lobby .x-nw, .x-lobby .x-map-btn, .x-lobby .pwa-btn, .x-lb-emo { display: none !important; }
+        .x-lobby .x-nw, .x-lb-emo { display: none !important; }
         .x-lobby.is-shop .x-sp { bottom: calc(var(--sb) + var(--tap) + 8px); }
+
+        /* Mapa e Instalar não desaparecem: eram pílulas de 110px a flutuar por
+           cima dos soldados, passam a dois ícones de 44px encostados à coluna
+           da esquerda, empilhados por cima da doca. O rótulo fica no DOM como
+           nome acessível (font-size 0), tal como nas células da doca. */
+        .x-lobby .x-lb-helpbtn.x-map-btn, .x-lobby .x-lb-helpbtn.pwa-btn,
+        .x-lobby .pwa-btn:not([hidden]) ~ .x-map-btn {
+          box-sizing: border-box; left: var(--sl); top: auto; width: var(--tap); min-width: var(--tap);
+          height: var(--tap); min-height: var(--tap); padding: 0; gap: 0; font-size: 0; border-radius: 50%; }
+        .x-lobby .x-lb-helpbtn.x-map-btn,
+        .x-lobby .pwa-btn:not([hidden]) ~ .x-map-btn { bottom: calc(var(--sb) + var(--tap) + 8px); }
+        .x-lobby .x-lb-helpbtn.pwa-btn { bottom: calc(var(--sb) + var(--tap) * 2 + 16px); }
+        .x-lobby .x-map-btn .x-lb-helpbtn__ico,
+        .x-lobby .pwa-btn .x-lb-helpbtn__ico { flex-basis: 24px; width: 24px; height: 24px; font-size: 13px; }
 
         /* neste tamanho o palco é o conteúdo principal: o cartão de modo sai e
            o multijogador vira uma ligação discreta, deixando só o JOGAR grande */
@@ -981,6 +995,20 @@
         .x-lobby .x-net-more[aria-expanded="true"] { background: transparent; color: #ffd23f; border: 0; }
         .x-lb-play { gap: 5px; }
         .x-lb-go { min-height: 50px; font-size: 24px; }
+      }
+      /* logo acima do limite da doca (361-400px de altura) o lobby continua a
+         usar a coluna da esquerda: Mapa e Instalar encostam a essa coluna, por
+         baixo do troféu do Hall da Fama, em vez de flutuarem sobre a cena. */
+      @media (orientation: landscape) and (min-height: 361px) and (max-height: 400px) and (max-width: 720px) {
+        .x-lobby .x-lb-helpbtn.x-map-btn, .x-lobby .x-lb-helpbtn.pwa-btn {
+          box-sizing: border-box; width: var(--tap); min-width: var(--tap); height: var(--tap);
+          left: calc(var(--sl) + var(--rw) + 12px); padding: 0; gap: 0; font-size: 0; border-radius: 50%; }
+        .x-lobby .x-lb-helpbtn.x-map-btn { top: calc(var(--rt) + 50px); }
+        .x-lobby .x-lb-helpbtn.pwa-btn { top: calc(var(--rt) + 100px); }
+        .x-lobby .pwa-btn:not([hidden]) ~ .x-map-btn {
+          left: calc(var(--sl) + var(--rw) + 12px); top: calc(var(--rt) + 50px); }
+        .x-lobby .x-map-btn .x-lb-helpbtn__ico, .x-lobby .pwa-btn .x-lb-helpbtn__ico {
+          width: 24px; height: 24px; flex-basis: 24px; font-size: 13px; }
       }
       /* a 260-400px de altura em ecrãs estreitos o cabeçalho não cabia: a barra
          de XP e o rótulo "XP 0/100" saem (o nível continua lá) e o nome e o
