@@ -110,14 +110,17 @@
       .x-fire { position: fixed; right: 20px; bottom: 28px; width: 92px; height: 92px; border-radius: 50%; border: 2px solid rgba(255,255,255,.35); background: rgba(232,96,79,.55); color: #fff; font: var(--type-label); font-family: var(--sans); display: none; touch-action: none; user-select: none; -webkit-user-select: none; }
       /* 4A: FOGO no canto inferior direito, Recarregar redondo por cima à esquerda */
       .x-fire { right: max(14px, env(safe-area-inset-right)); bottom: max(14px, env(safe-area-inset-bottom)); width: 76px; height: 76px; z-index: 3; }
-      .x-reload { right: calc(max(14px, env(safe-area-inset-right)) + 70px); bottom: calc(max(14px, env(safe-area-inset-bottom)) + 70px);
+      /* o Recarregar tocava na orla do FOGO (6x6px) e o rótulo caía por cima
+         dessa orla; sobe 28px para que o botão e o rótulo fiquem inteiros
+         acima do círculo do FOGO, sem mexer no resto do HUD */
+      .x-reload { right: calc(max(14px, env(safe-area-inset-right)) + 70px); bottom: calc(max(14px, env(safe-area-inset-bottom)) + 98px);
         width: 52px; height: 52px; min-width: 52px; min-height: 52px; padding: 0; border-radius: 50%; line-height: 1; text-align: center; z-index: 3;
         touch-action: manipulation; user-select: none; -webkit-user-select: none; }
       .x-reload__ico { display: block; font: var(--type-label); font-family: var(--sans); font-weight: var(--weight-bold); }
       .x-reload { overflow: visible; }
       .x-reload__ico { font-size: 18px; }
       .x-reload__lbl { position: absolute; left: 50%; top: 100%; transform: translateX(-50%); margin-top: 1px; font: var(--type-caption); font-family: var(--sans);
-        color: #f2f4f7; text-shadow: 0 1px 2px rgba(0,0,0,.8); pointer-events: none; }
+        color: #f2f4f7; text-shadow: 0 1px 2px rgba(0,0,0,.8); pointer-events: none; white-space: nowrap; }
       @media (pointer: coarse) {
         .x-low { left: 50%; transform: translateX(-50%); bottom: max(10px, env(safe-area-inset-bottom)); gap: 6px; white-space: nowrap; }
         .x-low .x-pane { padding: 4px 10px; }
