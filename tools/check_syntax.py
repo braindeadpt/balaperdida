@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Valida a sintaxe JS inline do index.html e das Pages Functions."""
+"""Valida a sintaxe JS inline, das Pages Functions e dos scripts locais críticos."""
 
 from pathlib import Path
 import re
@@ -50,8 +50,13 @@ def main() -> int:
     for path in functions:
         ok = check_js(path) and ok
 
+    local_scripts = [ROOT / "sw.js"] + sorted((ROOT / "vendor").glob("*.js"))
+    for path in local_scripts:
+        if path.exists():
+            ok = check_js(path) and ok
+
     if ok:
-        print(f"Sintaxe OK: {len(scripts)} blocos inline + {len(functions)} Functions")
+        print(f"Sintaxe OK: {len(scripts)} blocos inline + {len(functions)} Functions + {len(local_scripts)} scripts locais")
         return 0
     return 1
 

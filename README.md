@@ -18,7 +18,7 @@ O jogo vive num único `index.html` (agora >6 000 linhas, ~400 KB); o backend vi
 | script principal | Motor do jogo: mapas, unidades, bots, armas, bomba, 3D, rede, sincronização |
 | scripts finais | PWA (manifesto, ícone, registo do service worker) |
 
-Dependências externas carregadas por CDN, sem cópia local: `three@0.147.0` e `peerjs@1.5.4`.
+As dependências runtime críticas ficam vendored em `vendor/`: `three@0.147.0` e `peerjs@1.5.4`. Assim o jogo não depende do CDN em runtime e o service worker consegue deixar a shell principal disponível offline depois da primeira visita. As fontes Google continuam externas e têm fallback do sistema.
 
 ## Correr localmente
 
