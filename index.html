@@ -865,6 +865,63 @@
           left: calc(var(--sl) + var(--rw) + 12px); top: calc(var(--rt) + 56px); }
         .x-lobby .pwa-btn { left: calc(var(--sl) + var(--rw) + 12px); top: calc(var(--rt) + 112px); }
       }
+      /* ---- hierarquia do lobby: uma acção primária, o resto discreto ----
+         O JOGAR é o único elemento sólido; ajudas, mapa e instalação passam a
+         "chips" translúcidos e o online fica atrás de um único botão. ---- */
+      .x-lobby .x-lb-helpbtn { background: rgba(13,15,18,.46); border-width: 2px; border-color: rgba(255,255,255,.34); color: #fff; box-shadow: none; }
+      .x-lobby .x-lb-helpbtn__ico { background: rgba(255,255,255,.18); color: #fff; }
+      .x-lobby .x-lb-emo__btn { width: 56px; height: 56px; font-size: 11px; box-shadow: 0 4px 0 #1b0f45, 0 0 10px rgba(120,160,255,.3); }
+      .x-lobby .x-lb-emo__btn b { font-size: 17px; }
+      .x-net-more { width: 100%; min-height: var(--tap); padding: 0 14px; border: 2px solid rgba(255,255,255,.34); border-radius: 14px;
+        background: rgba(13,15,18,.46); color: #fff; font-size: 14px; }
+      .x-net-more[aria-expanded="true"] { background: #fff; color: #2a1673; border-color: #1b0f45; }
+      .x-lobby.is-busy .x-net-more { display: none; }
+      .x-net-row[hidden] { display: none; }
+      @media (min-height: 481px) {
+        .x-lb-play { width: min(320px, calc(100vw - 32px)); gap: 10px; }
+        .x-lb-go { min-height: 72px; font-size: 32px; }
+      }
+      /* telemóvel: os chips secundários ficam só com o ícone — o texto continua
+         no DOM (leitores de ecrã e nomes acessíveis), mas deixa de partir em
+         duas linhas e de tapar a cena 3D. */
+      @media (max-width: 480px) and (min-height: 481px) {
+        .x-lobby .x-lb-helpbtn { box-sizing: border-box; width: var(--tap); min-width: var(--tap); height: var(--tap);
+          top: calc(var(--x-top-h) + 72px); left: max(14px, env(safe-area-inset-left));
+          padding: 0; gap: 0; font-size: 0; border-radius: 50%; }
+        .x-lobby .x-lb-helpbtn__ico { width: 24px; height: 24px; flex-basis: 24px; font-size: 13px; }
+        .x-lobby #mapBtnTxt { display: none; }
+        /* fila única: ajuda, instalar (se existir) e mapa, lado a lado */
+        .x-lobby .pwa-btn { left: calc(max(14px, env(safe-area-inset-left)) + 52px); }
+        .x-lobby .x-map-btn { left: calc(max(14px, env(safe-area-inset-left)) + 52px); }
+        .x-lobby .pwa-btn:not([hidden]) ~ .x-map-btn { left: calc(max(14px, env(safe-area-inset-left)) + 104px); }
+        .x-lobby .x-map-btn, .x-lobby .pwa-btn:not([hidden]) ~ .x-map-btn { top: calc(var(--x-top-h) + 72px); }
+      }
+      /* ---- primeira visita: explica o jogo antes de pedir uma acção ---- */
+      dialog.x-onb, dialog.x-onb * { box-sizing: border-box; }
+      dialog.x-onb { position: fixed; inset: 0; margin: auto; width: min(430px, calc(100vw - 28px)); max-height: calc(100dvh - 28px);
+        overflow: auto; padding: 20px 20px 16px; border: 4px solid #1b0f45; border-radius: 22px;
+        background: linear-gradient(180deg, #3b2196, #22126a); color: #fff; font-family: var(--sans); font-size: 15px; font-weight: 600;
+        font-style: normal; text-transform: none; letter-spacing: 0; box-shadow: 0 8px 0 #1b0f45, 0 24px 60px rgba(0,0,0,.5); }
+      dialog.x-onb::backdrop { background: rgba(6,4,20,.72); }
+      dialog.x-onb button { font-family: var(--sans); font-weight: 700; font-style: normal; text-transform: none; }
+      dialog.x-onb .x-onb__x { position: absolute; top: 6px; right: 6px; width: var(--tap); height: var(--tap);
+        border: 0; background: transparent; color: #fff; font-size: 20px; }
+      dialog.x-onb .x-onb__kick { margin: 0 0 4px; font: var(--type-caption); letter-spacing: .12em; text-transform: uppercase; color: #5ef0ff; }
+      dialog.x-onb .x-onb__t { margin: 0 0 6px; font: var(--type-title); }
+      dialog.x-onb .x-onb__lead { margin: 0 0 14px; font: var(--type-body); color: rgba(255,255,255,.87); }
+      dialog.x-onb .x-onb__steps { margin: 0 0 16px; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 10px; font: var(--type-body); }
+      dialog.x-onb .x-onb__steps li { display: flex; gap: 10px; align-items: flex-start; }
+      dialog.x-onb .x-onb__steps b { flex: 0 0 24px; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%;
+        background: #ffd23f; color: #1b0f45; font: 700 13px/1 var(--sans); }
+      dialog.x-onb .x-onb__steps strong { color: #ffd23f; }
+      dialog.x-onb .x-onb__acts { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+      dialog.x-onb .x-onb__go { flex: 1 1 auto; min-height: 52px; padding: 0 18px; border: 3px solid #1b0f45; border-radius: 14px;
+        background: linear-gradient(180deg, #fff27a, #ffd23f 55%, #f5b400); color: #1b0f45; font-size: 17px; line-height: 1; }
+      dialog.x-onb .x-onb__help { min-height: var(--tap); padding: 0 10px; border: 0; background: transparent; color: #fff; font-size: 14px; text-decoration: underline; }
+      @media (prefers-reduced-motion: no-preference) {
+        dialog.x-onb[open] { animation: x-onb-in .2s var(--ease-out); }
+        @keyframes x-onb-in { from { opacity: 0; transform: translateY(8px) scale(.98); } to { opacity: 1; transform: none; } }
+      }
     </style>
   </head>
   <body class="x-in-lobby">
@@ -907,6 +964,21 @@
       </div>
       <div class="x-lobby" id="lobby">
         <div class="x-lb-drag" id="lbDrag" role="img" aria-label="Soldado 3D do lobby: arrasta para o rodar"></div>
+        <dialog class="x-onb" id="onb" aria-labelledby="onbT" aria-describedby="onbLead">
+          <button class="x-onb__x" id="onbX" type="button" aria-label="Fechar">✕</button>
+          <p class="x-onb__kick">Primeira vez aqui</p>
+          <h2 class="x-onb__t" id="onbT">Bala Perdida</h2>
+          <p class="x-onb__lead" id="onbLead">FPS 3D 5v5 no browser. CT contra TR, primeiro a 5 rondas.</p>
+          <ol class="x-onb__steps">
+            <li><b>1</b><span>Arrasta no ecrã para rodar o soldado.</span></li>
+            <li><b>2</b><span>Toca em <strong>JOGAR</strong> — os bots completam as equipas.</span></li>
+            <li><b>3</b><span>Em jogo: joystick à esquerda, arrastar à direita, <strong>FOGO</strong> para disparar.</span></li>
+          </ol>
+          <div class="x-onb__acts">
+            <button class="x-onb__go" id="onbGo" type="button" autofocus>Ver o lobby</button>
+            <button class="x-onb__help" id="onbHelp" type="button">Como jogar</button>
+          </div>
+        </dialog>
         <header class="x-lb-top">
           <div class="x-lb-logo">BALA <span>PERDIDA</span></div>
           <nav class="x-lb-tabs">
@@ -957,9 +1029,10 @@
         </div>
         <div class="x-lb-play">
           <div class="x-lb-mode x-lb-sh x-mode"><span class="x-mode__art" aria-hidden="true"></span><div>Modo: Competitivo 5v5 · Mapa: <span id="mapModeTxt">Deserto</span><small>Primeiro a 5 rondas</small></div></div>
-          <div class="x-net-row">
+          <button class="x-net-more" id="netMoreBtn" type="button" aria-expanded="false" aria-controls="netRow">Jogar com amigos</button>
+          <div class="x-net-row" id="netRow" hidden>
             <button class="x-net-btn" id="netCreateBtn" type="button">Criar sala</button>
-            <button class="x-net-btn" id="netJoinBtn" type="button">Entrar</button>
+            <button class="x-net-btn" id="netJoinBtn" type="button">Entrar com código</button>
           </div>
           <button class="x-lb-go" id="lbGo" type="button"><span id="lbGoTxt">Jogar</span><small id="lbGoSub"></small></button>
           <button class="x-lb-cancel" id="lbCancel" type="button">Cancelar</button>
@@ -6198,6 +6271,63 @@
           }
           e.stopPropagation();
         }, true);
+      })();
+    </script>
+    <script>
+      // primeira visita: explica o jogo antes de pedir uma acção (uma vez por browser)
+      (function () {
+        // online fica atrás de um botão, para não competir com o JOGAR
+        var moreBtn = document.getElementById("netMoreBtn"), moreRow = document.getElementById("netRow");
+        if (moreBtn && moreRow) {
+          var moreSet = function (open) {
+            moreBtn.setAttribute("aria-expanded", open ? "true" : "false");
+            moreRow.hidden = !open;
+          };
+          moreBtn.addEventListener("click", function () { moreSet(moreBtn.getAttribute("aria-expanded") !== "true"); });
+          ["netCreateBtn", "netJoinBtn"].forEach(function (id) {
+            var b = document.getElementById(id);
+            if (b) b.addEventListener("click", function () { moreSet(false); });
+          });
+        }
+        var onb = document.getElementById("onb");
+        if (!onb) return;
+        var KEY = "bpOnb";
+        // O jogo grava bpProf logo no arranque (lvl 1, 0 XP, 500 moedas), por isso
+        // "tem bpProf" não serve para distinguir quem é novo: conta como veterano
+        // quem tem progresso a sério, sessão iniciada ou mapa escolhido.
+        var isVeteran = function () {
+          try {
+            if (localStorage.getItem("bpTok") || localStorage.getItem("bpMap")) return true;
+            var raw = localStorage.getItem("bpProf");
+            if (!raw) return false;
+            var p = JSON.parse(raw).p || {}, st = p.stats || {};
+            return (Number(p.lvl) || 1) > 1 || (Number(p.xp) || 0) > 0 || (Number(p.coins) || 500) !== 500 ||
+              (Number(st.matches) || 0) > 0 || (Number(st.kills) || 0) > 0 || (p.eq && p.eq !== "padrao");
+          } catch (e) { return false; }
+        };
+        var seen = false;
+        try { seen = localStorage.getItem(KEY) === "1" || isVeteran(); } catch (e) {}
+        var mark = function () { try { localStorage.setItem(KEY, "1"); } catch (e) {} };
+        if (seen) mark();
+        var close = function () { mark(); if (onb.open) onb.close(); else onb.removeAttribute("open"); };
+        if (!seen) {
+          if (typeof onb.showModal === "function") { try { onb.showModal(); } catch (e) { onb.setAttribute("open", ""); } }
+          else onb.setAttribute("open", "");
+        }
+        document.getElementById("onbGo").addEventListener("click", close);
+        document.getElementById("onbX").addEventListener("click", close);
+        document.getElementById("onbHelp").addEventListener("click", function () {
+          close();
+          var h = document.getElementById("lbHelpBtn");
+          if (h) h.click();
+        });
+        onb.addEventListener("cancel", mark); // Esc fecha; não volta a aparecer
+        onb.addEventListener("click", function (e) { // clique fora do cartão
+          var r = onb.getBoundingClientRect();
+          if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) close();
+        });
+        var go = document.getElementById("lbGo");
+        if (go) go.addEventListener("click", mark);
       })();
     </script>
   </body>
