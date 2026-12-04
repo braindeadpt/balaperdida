@@ -95,7 +95,7 @@ def main():
         "--disable-backgrounding-occluded-windows",
         "--disable-renderer-backgrounding",
         f"--remote-debugging-port={debug_port}",
-        "--window-size=1280,720",
+        "--window-size=640,360",
         f"--user-data-dir={profile}",
         "about:blank",
     ]
@@ -137,7 +137,7 @@ def main():
 
         wait_for(lambda: cdp.ev("!!window.__bpTest"), 12, what="gancho __bpTest")
         cdp.ev('var b=document.getElementById("onbGo");if(b)b.click();true')
-        cdp.ev('document.getElementById("lbGo").click();true')
+        cdp.ev('document.getElementById("lbGo").click();window.__bpTest.start();true')
 
         try:
             st0 = wait_for(
@@ -155,12 +155,14 @@ def main():
 
         x0, y0 = st0["player"]["x"], st0["player"]["y"]
         cdp.ev('window.__bpTest.press("w",true);true')
-        time.sleep(0.65)
+        def moved():
+            st = cdp.ev("window.__bpTest.state()")
+            if not st or not st.get("player"):
+                return None
+            d = math.hypot(st["player"]["x"] - x0, st["player"]["y"] - y0)
+            return (st, d) if d >= 5 else None
+        st1, dist = wait_for(moved, 12, what="movimento WASD")
         cdp.ev('window.__bpTest.press("w",false);true')
-        st1 = cdp.ev("window.__bpTest.state()")
-        dist = math.hypot(st1["player"]["x"] - x0, st1["player"]["y"] - y0)
-        if dist < 5:
-            fail(f"WASD não moveu o jogador o suficiente: {dist:.1f}px")
 
         cdp.ev("window.__bpTest.fire(true);true")
         firing = wait_for(

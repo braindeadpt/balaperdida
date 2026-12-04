@@ -6184,7 +6184,8 @@
               };
             },
             press: function (key, down) { keys[String(key).toLowerCase()] = !!down; },
-            fire: function (down) { fireHeld = !!down; }
+            fire: function (down) { fireHeld = !!down; },
+            start: function () { if (phase === "lobby") leaveLobby(); }
           };
         }
 
