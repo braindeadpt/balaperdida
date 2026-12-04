@@ -922,6 +922,26 @@
         dialog.x-onb[open] { animation: x-onb-in .2s var(--ease-out); }
         @keyframes x-onb-in { from { opacity: 0; transform: translateY(8px) scale(.98); } to { opacity: 1; transform: none; } }
       }
+      /* painéis modais: width já inclui padding/bordas; sem isto saíam alguns
+         pixels fora do viewport em retrato estreito */
+      .x-lb-panel { box-sizing: border-box; }
+      /* telemóvel deitado muito baixo (568x320): cinco controlos de 44px na
+         coluna esquerda só cabem com folgas de 6px. A barra de topo também fica
+         compacta para o nome do jogador não virar "J...". */
+      @media (orientation: landscape) and (max-height: 360px) {
+        .x-lobby { --rt: calc(var(--st) + 54px); --rw: 110px; }
+        .x-lb-tabs { gap: 6px; }
+        .x-lobby .x-ch, .x-lobby .x-ch.is-open { top: calc(var(--rt) + 150px); }
+        .x-lb-helpbtn { top: calc(var(--rt) + 200px); }
+        .x-lb-logo { font-size: 18px; }
+        .x-lb-me { gap: 6px; }
+        .x-lb-name { font-size: 14px; padding-left: 6px; padding-right: 6px; }
+        .x-lb-lvl { padding: 4px 8px; }
+        .x-lb-xp { width: 62px; }
+        .x-lb-xpn { display: none; }
+        .x-lb-coins { padding: 6px 8px; }
+        .x-lobby .acc-pill { max-width: 76px; padding: 0 8px; }
+      }
     </style>
   </head>
   <body class="x-in-lobby">
