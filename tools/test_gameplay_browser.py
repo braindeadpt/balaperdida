@@ -2,8 +2,8 @@
 """Smoke test de jogabilidade num browser real.
 
 Arranca um servidor estático local e um Chrome headless via CDP. Verifica que o
-jogo entra em ronda, que WASD move o jogador e que disparar consome munição.
-Não substitui testes P2P com dois clientes.
+JOGAR põe o lobby em procura e a ronda começa sozinha, que WASD move o jogador e
+que disparar consome munição. Não substitui testes P2P com dois clientes.
 """
 
 import json
@@ -134,20 +134,47 @@ def main():
         cdp.cmd("Runtime.enable")
         cdp.cmd("Page.enable")
         cdp.cmd("Page.bringToFront")
+        # sem estes dois o separador conta como inactivo e o Chrome suspende o
+        # requestAnimationFrame: o relógio do lobby pára e a ronda nunca começa
+        cdp.cmd("Page.setWebLifecycleState", {"state": "active"})
+        cdp.cmd("Emulation.setFocusEmulationEnabled", {"enabled": True})
 
         wait_for(lambda: cdp.ev("!!window.__bpTest"), 12, what="gancho __bpTest")
         cdp.ev('var b=document.getElementById("onbGo");if(b)b.click();true')
-        cdp.ev('document.getElementById("lbGo").click();window.__bpTest.start();true')
+        cdp.ev("window.__bpFrames=0;(function f(){window.__bpFrames++;requestAnimationFrame(f)})();true")
 
+        def state():
+            return cdp.ev("window.__bpTest.state()")
+
+        cdp.ev('document.getElementById("lbGo").click();true')
+
+        # 1) o JOGAR tem de meter o lobby em procura (é esta a espera que
+        #    interessa validar: procura ~3s, "encontrada" ~1s, depois entra)
         try:
-            st0 = wait_for(
-                lambda: (lambda s: s if s and s.get("phase") == "play" and s.get("player") and s["player"].get("alive") else None)(cdp.ev("window.__bpTest.state()")),
-                20,
-                what="ronda a começar",
+            searching = wait_for(
+                lambda: (lambda s: s if s and s.get("phase") == "lobby" and s.get("lobby") in ("search", "found") else None)(state()),
+                8,
+                what="lobby entrar em procura",
             )
         except Exception:
-            diag = cdp.ev("window.__bpTest ? window.__bpTest.state() : null")
-            raise RuntimeError("ronda não começou; diagnóstico: " + json.dumps(diag))
+            raise RuntimeError(
+                "o JOGAR não pôs o lobby em procura; diagnóstico: " + json.dumps(state())
+                + " frames=" + str(cdp.ev("window.__bpFrames||0"))
+            )
+
+        # 2) e a ronda tem de começar sozinha, sem atalhos do teste
+        try:
+            st0 = wait_for(
+                lambda: (lambda s: s if s and s.get("phase") == "play" and s.get("player") and s["player"].get("alive") else None)(state()),
+                30,
+                what="ronda a começar pelo lobby",
+            )
+        except Exception:
+            raise RuntimeError(
+                "ronda não começou; diagnóstico: " + json.dumps(state())
+                + " lobby=" + json.dumps(searching.get("lobby"))
+                + " frames=" + str(cdp.ev("window.__bpFrames||0"))
+            )
         if st0["player"]["ammo"] != 30:
             fail(f"munição inicial inesperada: {st0['player']['ammo']}")
         if st0["player"]["hp"] <= 0:
@@ -177,6 +204,8 @@ def main():
         errors = cdp.ev("window.__bpErrors||[]") or []
         print(json.dumps({
             "ok": True,
+            "lobby": searching.get("lobby"),
+            "frames": cdp.ev("window.__bpFrames||0"),
             "phase": firing["phase"],
             "move_distance": round(dist, 1),
             "ammo_after_fire": firing["player"]["ammo"],
