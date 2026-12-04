@@ -968,6 +968,15 @@
 
         .x-lobby .x-nw, .x-lobby .x-map-btn, .x-lobby .pwa-btn, .x-lb-emo { display: none !important; }
         .x-lobby.is-shop .x-sp { bottom: calc(var(--sb) + var(--tap) + 8px); }
+
+        /* neste tamanho o palco é o conteúdo principal: o cartão de modo sai e
+           o multijogador vira uma ligação discreta, deixando só o JOGAR grande */
+        .x-lobby .x-lb-mode { display: none; }
+        .x-lobby .x-net-more { min-height: 30px; padding: 0 6px; border: 0; background: transparent; color: rgba(255,255,255,.9);
+          font-size: 12px; text-decoration: underline; text-shadow: 0 2px 0 #1b0f45; }
+        .x-lobby .x-net-more[aria-expanded="true"] { background: transparent; color: #ffd23f; border: 0; }
+        .x-lb-play { gap: 5px; }
+        .x-lb-go { min-height: 50px; font-size: 24px; }
       }
       /* a 260-400px de altura em ecrãs estreitos o cabeçalho não cabia: a barra
          de XP e o rótulo "XP 0/100" saem (o nível continua lá) e o nome e o
