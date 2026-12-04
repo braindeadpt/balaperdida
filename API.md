@@ -126,6 +126,30 @@ bown:["caveira","leao"], stats:{kills:74, deaths:21, hs:49, wins:8, matches:8}}}
 - `GET /api/top`: `j` como array **ou** `j.top`/`j.rows`/`j.players`/`j.list`; de cada linha lê `name`, `lvl` (ou `level`) e `kills/deaths/wins` (de `r.stats` ou da própria linha). Corta às 20 primeiras. Marca a linha cujo `name === accName`.
 - `GET /api/turn`: só se `content-type` contiver `json`; de resto ignora. Aceita `{urls, username, credential}` ou `{turn:{…}}`.
 
+
+## Servidor autoritativo experimental (`server/`)
+
+A Fase 1 introduz um WebSocket autoritativo separado das Pages Functions. Ainda não é usado pelo cliente em produção.
+
+| Ligação | Significado |
+| --- | --- |
+| `GET /health` | `200 {"ok":true}` |
+| `GET /room/ABCD/websocket` | upgrade WebSocket para a sala `ABCD`; código com 4 letras/dígitos |
+
+Mensagens JSON do cliente:
+
+| Tipo | Campos | Efeito |
+| --- | --- | --- |
+| `join` | `{type:"join",name}` | entra na sala; o servidor escolhe equipa/spawn |
+| `input` | `{type:"input",mx,my,a}` | input de movimento e ângulo; o servidor integra posição com velocidade máxima e colisão |
+| `shoot` | `{type:"shoot",a}` | tenta disparar na direção `a`; servidor valida cooldown, munição, alcance e linha de vista |
+| `reload` | `{type:"reload"}` | inicia recarga de 2 s se fizer sentido |
+| `ping` | `{type:"ping"}` | resposta `pong` |
+
+Mensagens do servidor: `welcome`, `join`, `leave`, `snapshot`, `events`, `pong` e `error`. `events` pode conter `shot`, `hit`, `kill`, `round` e `match`.
+
+Limites deliberados desta fase: sem autenticação, sem economia/ranking, sem bomba, sem bots e sem relógio completo da ronda. Estas partes têm de entrar antes de qualquer migração real do cliente.
+
 ## Pontos ainda por confirmar antes de publicar
 
 1. Teto de `xp` (o cliente usa `XPL - 1`); o servidor aceita 0..? — testar com um valor alto.

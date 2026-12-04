@@ -17,6 +17,7 @@ O jogo vive num único `index.html` (agora >6 000 linhas, ~400 KB); o backend vi
 | início do `index.html` | HTML, CSS, HUD, painéis (cacifo, loja, desafios, novidades) |
 | script principal | Motor do jogo: mapas, unidades, bots, armas, bomba, 3D, rede, sincronização |
 | scripts finais | PWA (manifesto, ícone, registo do service worker) |
+| `server/` | Worker + Durable Object da futura arquitetura autoritativa (Fase 1, ainda não ligado ao cliente) |
 
 As dependências runtime críticas ficam vendored em `vendor/`: `three@0.147.0` e `peerjs@1.5.4`. Assim o jogo não depende do CDN em runtime e o service worker consegue deixar a shell principal disponível offline depois da primeira visita. As fontes Google continuam externas e têm fallback do sistema.
 
@@ -46,6 +47,44 @@ npx wrangler pages deploy . --project-name balaperdida
 ```
 
 Isto publica o conteúdo estático e as Pages Functions versionadas em `functions/api/`. Não apagues o projeto Pages `balaperdida` para “começar de novo”: o namespace KV `DB` com contas/ranking continua associado ao projeto.
+
+
+## Servidor autoritativo (Fase 1)
+
+`server/` contém a primeira infraestrutura da migração para servidor autoritativo:
+
+- Cloudflare Worker em TypeScript (`server/src/index.ts`);
+- um Durable Object `GameRoom` por código de sala;
+- WebSocket em `/room/ABCD/websocket`;
+- movimento validado contra o mapa e velocidade máxima;
+- tiros validados no servidor com cooldown, munição, recarga, linha de vista e alcance;
+- mortes, eliminação de equipa, rondas e reinício autoritativo;
+- estado crítico da sala persistido no armazenamento SQLite do Durable Object.
+
+Isto **ainda não é o jogo online completo**. Nesta fase ficam de fora autenticação por conta, economia/ranking, bomba, bots, relógio completo da ronda e integração do cliente. Por isso o P2P atual continua intocado e o deploy Pages atual não muda.
+
+Comandos locais:
+
+```bash
+cd server
+npm ci
+npm run check   # TypeScript
+npm test        # motor autoritativo
+npm run dev     # Worker local em http://127.0.0.1:8787
+```
+
+Com o Worker local a correr, `node test/ws-integration.mjs` valida join/input/shoot num WebSocket real.
+
+### Deploy futuro
+
+O Worker ainda **não está ligado ao projeto Pages nem é publicado automaticamente**. Quando esta fase for revista, a produção precisa de:
+
+1. criar/deploy do Worker `balaperdida-server` com Wrangler;
+2. manter o Durable Object `GameRoom` com SQLite;
+3. ligar o Pages/ou o cliente ao Worker por um hostname configurado;
+4. só depois migrar o cliente de PeerJS para WebSocket, por trás de uma flag.
+
+Não mexer no namespace KV `DB`, secrets nem deploy de produção sem validação prévia em preview.
 
 ## Multijogador (TURN)
 

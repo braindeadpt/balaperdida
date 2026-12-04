@@ -32,3 +32,39 @@ jobs:
 
       - name: Smoke test de jogabilidade no Chrome
         run: python3 tools/test_gameplay_browser.py
+
+  authoritative-server:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+
+      - name: Instalar dependências do servidor
+        working-directory: server
+        run: npm ci
+
+      - name: Validar tipos TypeScript
+        working-directory: server
+        run: npm run check
+
+      - name: Testar motor autoritativo
+        working-directory: server
+        run: npm test
+
+      - name: Testar WebSocket com wrangler dev
+        working-directory: server
+        run: |
+          npx wrangler dev --port 8787 --log-level error &
+          PID=$!
+          trap 'kill $PID 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do
+            curl -fsS http://127.0.0.1:8787/health >/dev/null 2>&1 && break
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:8787/health >/dev/null
+          node test/ws-integration.mjs
