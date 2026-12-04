@@ -88,24 +88,20 @@ def main():
     )
     profile = tempfile.mkdtemp(prefix="bp-chrome-")
     debug_port = free_port()
-    chrome = subprocess.Popen(
-        [
-            chrome_path(),
-            "--headless=new",
-            "--no-sandbox",
-            "--disable-gpu",
-            "--disable-dev-shm-usage",
-            "--disable-background-timer-throttling",
-            "--disable-backgrounding-occluded-windows",
-            "--disable-renderer-backgrounding",
-            f"--remote-debugging-port={debug_port}",
-            "--window-size=1280,720",
-            f"--user-data-dir={profile}",
-            "about:blank",
-        ],
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.PIPE,
-    )
+    args = [
+        "--no-sandbox",
+        "--disable-dev-shm-usage",
+        "--disable-background-timer-throttling",
+        "--disable-backgrounding-occluded-windows",
+        "--disable-renderer-backgrounding",
+        f"--remote-debugging-port={debug_port}",
+        "--window-size=1280,720",
+        f"--user-data-dir={profile}",
+        "about:blank",
+    ]
+    cmd = [chrome_path()] + args
+    cmd.insert(1, "--headless=new")
+    chrome = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
     cdp = None
     try:
         base = f"http://127.0.0.1:{debug_port}"
@@ -137,6 +133,7 @@ def main():
         cdp = Cdp(target["webSocketDebuggerUrl"])
         cdp.cmd("Runtime.enable")
         cdp.cmd("Page.enable")
+        cdp.cmd("Page.bringToFront")
 
         wait_for(lambda: cdp.ev("!!window.__bpTest"), 12, what="gancho __bpTest")
         cdp.ev('var b=document.getElementById("onbGo");if(b)b.click();true')
