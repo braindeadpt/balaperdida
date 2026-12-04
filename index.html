@@ -954,18 +954,20 @@
         #lbShopTab::before { content: "LOJA"; }
         #lbHofTab::before { content: "HALL"; }
 
-        .x-lobby .x-ch, .x-lobby .x-ch.is-open { position: fixed; left: calc(var(--sl) + 196px); top: auto; bottom: var(--sb); z-index: 5;
-          width: var(--tap); height: var(--tap); }
-        .x-lobby .x-ch .x-side__tg { width: var(--tap); height: var(--tap); min-height: var(--tap); padding: 0; justify-content: center; border-radius: 50%; }
-        .x-ch .x-side__tg::before { content: "METAS"; font-size: 8px; font-weight: 900; letter-spacing: -.04em; }
+        .x-lobby .x-ch, .x-lobby .x-ch.is-open { position: fixed; left: calc(var(--sl) + 200px); top: auto; bottom: var(--sb); z-index: 5;
+          width: 52px; height: var(--tap); }
+        .x-lobby .x-ch .x-side__tg { width: 52px; height: var(--tap); min-height: var(--tap); padding: 0; flex-direction: column; gap: 1px;
+          justify-content: center; border-radius: 14px 0 0 14px; border-right: 0; }
+        .x-ch .x-side__tg::before { content: "METAS"; font-size: 8px; line-height: 1; font-weight: 900; letter-spacing: -.04em; }
         .x-ch .x-side__tg .x-side__ico { display: none; }
         .x-ch .x-side__tg .x-side__t { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-        .x-ch .x-side__tg b { top: -6px; right: -6px; }
+        .x-ch .x-side__tg b { position: static; min-width: 0; padding: 0; border: 0; background: transparent; color: #ffd23f; font-size: 9px; line-height: 1; }
         .x-ch .x-side__body { left: 0; top: auto; bottom: calc(100% + 8px); width: 224px;
           max-height: calc(100dvh - var(--x-top-h) - var(--tap) - var(--sb) - 32px); }
 
-        .x-lobby .x-lb-helpbtn { position: fixed; left: calc(var(--sl) + 248px); top: auto; bottom: var(--sb); z-index: 5;
-          width: var(--tap); min-width: var(--tap); height: var(--tap); min-height: var(--tap); padding: 0; gap: 0; border-radius: 50%; font-size: 0; }
+        .x-lobby .x-lb-helpbtn { position: fixed; left: calc(var(--sl) + 252px); top: auto; bottom: var(--sb); z-index: 5;
+          width: var(--tap); min-width: var(--tap); height: var(--tap); min-height: var(--tap); padding: 0; gap: 0;
+          border-radius: 0 14px 14px 0; border-left-color: rgba(255,255,255,.18); font-size: 0; }
         .x-lobby .x-lb-helpbtn__ico { flex-basis: 24px; width: 24px; height: 24px; font-size: 13px; }
 
         .x-lobby .x-nw, .x-lobby .x-map-btn, .x-lobby .pwa-btn, .x-lb-emo { display: none !important; }
