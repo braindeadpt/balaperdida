@@ -1,4 +1,4 @@
-import { json, notFound, preflight, expired, nameKey, hashPass, newToken, readBody } from "./_lib.js";
+import { json, notFound, preflight, expired, nameKey, hashPass, newToken, readBody, rateLimit, tooMany } from "./_lib.js";
 
 // POST /api/login {name, pass} -> {name, profile, token}
 export async function onRequest({ request, env }) {
@@ -7,6 +7,11 @@ export async function onRequest({ request, env }) {
   const body = await readBody(request);
   const name = typeof body.name === "string" ? body.name.trim() : "";
   const pass = typeof body.pass === "string" ? body.pass : "";
+
+  const rlIp = await rateLimit(env, "login-ip", request, "all", 30, 600);
+  if (!rlIp.ok) return tooMany(rlIp.retryAfter);
+  const rlName = await rateLimit(env, "login-name", request, name || "sem-nome", 10, 600);
+  if (!rlName.ok) return tooMany(rlName.retryAfter);
 
   const key = nameKey(name);
   const rec = name ? await env.DB.get(key, "json") : null;
