@@ -332,6 +332,7 @@
       .x-sp__grid { flex: 1; min-height: 0; overflow: auto; -webkit-overflow-scrolling: touch; display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; align-content: start; padding: 6px 6px 8px 4px; }
       .x-sp-card { --rc: #a7b0bd; display: flex; flex-direction: column; gap: 5px; padding: 7px; border: 3px solid var(--rc); border-radius: 14px; text-align: center;
         background: radial-gradient(circle at 50% 25%, rgba(255,255,255,.2), rgba(255,255,255,0) 65%), #2a1673; box-shadow: 0 4px 0 #1b0f45; }
+      .x-sp-card[hidden] { display: none; }
       .x-sp-card .x-lk-sw { min-height: 56px; }
       .x-sp-ban { flex: 1; min-height: 56px; display: grid; place-items: center; border-radius: 10px; border: 2px solid rgba(0,0,0,.35); background: var(--ban); font-size: 26px; font-style: normal; }
       .x-sp-r { display: block; border-radius: 8px; background: var(--rc); color: #1b0f45; font-size: 12px; line-height: 1; padding: 4px 3px; }
@@ -900,7 +901,7 @@
               <div class="x-nw__track" id="nwTrack">
                 <button class="x-nw__card" type="button"><span class="x-nw__art x-nw__art--casas" aria-hidden="true">🏠</span><h4>Casas novas no mapa</h4><small>Novos ângulos no Deserto</small></button>
                 <button class="x-nw__card" type="button"><span class="x-nw__art x-nw__art--skins" aria-hidden="true">🎽</span><h4>Skins no Cacifo</h4><small>Do Comum ao Lendário</small></button>
-                <button class="x-nw__card" type="button"><span class="x-nw__art x-nw__art--bomba" aria-hidden="true">💣</span><h4>Em breve: bomba e compras</h4><small>Planta, defende, compra</small></button>
+                <button class="x-nw__card" type="button"><span class="x-nw__art x-nw__art--bomba" aria-hidden="true">💣</span><h4>Novidade: modo bomba</h4><small>Planta, defende e desarma</small></button>
               </div>
             </div>
             <div class="x-nw__dots" id="nwDots">
@@ -972,7 +973,7 @@
               </ul>
             </div>
           </div>
-          <p class="x-bmb-help">TR plantam a bomba em A ou B. CT: aproxima-te e mantém DESARMAR (E) 5 s.</p>
+          <p class="x-bmb-help">TR: com a bomba, entra em A ou B e mantém E/PLANTAR 3 s. CT: aproxima-te e mantém E/DESARMAR 5 s.</p>
         </div>
         <div class="x-lb-scrim" id="lbHelpBg" aria-hidden="true"></div>
         <div class="x-lb-panel" id="mapBox" role="dialog" aria-modal="true" aria-label="Escolher mapa">
@@ -1422,7 +1423,7 @@
           mouse.x = p.x; mouse.y = p.y;
         });
         // ---- rato no desktop (mlk): rodar a vista ao nível do documento, com arrastar como alternativa ao pointer lock ----
-        var mlkSens = 0.0025, mlkHinted = false, mlkWasRun = false, mlkFine = matchMedia("(pointer: fine)").matches;
+        var mlkSens = 0.0025, mlkHinted = false, mlkWasRun = false, mlkFine = matchMedia("(pointer: fine)").matches, mlkFireBlock = false;
         function mlkRunning() {
           if (phase !== "play" || document.body.classList.contains("x-in-lobby")) return false;
           var bn = document.getElementById("banner");
@@ -1450,11 +1451,15 @@
         document.addEventListener("mousedown", function (e) {
           if (spc.on || !mlkRunning()) return;
           if (!document.pointerLockElement && mlkIsUI(e.target)) return;
-          if (e.button === 0) mouse.down = true;
+          if (e.button === 0) {
+            mouse.down = true;
+            // o clique que serve só para entrar em pointer lock não deve gastar uma bala
+            mlkFireBlock = mode === "fps" && !document.pointerLockElement;
+          }
           if (e.button === 2) e.preventDefault();
           if (mode === "fps") mlkLock();
         });
-        addEventListener("mouseup", function () { mouse.down = false; });
+        addEventListener("mouseup", function () { mouse.down = false; mlkFireBlock = false; });
         addEventListener("blur", function () { mouse.down = false; for (var k in keys) keys[k] = false; });
         document.addEventListener("contextmenu", function (e) { if (mlkRunning() && !mlkIsUI(e.target)) e.preventDefault(); });
         document.addEventListener("wheel", function (e) { if (mlkRunning()) e.preventDefault(); }, { passive: false });
@@ -1696,6 +1701,7 @@
         function doReload(u) {
           if (!u || !u.alive || u.reload > 0 || u.ammo === 30) return;
           u.reload = 2; u.magIn = false;
+          if (u.player && synIsClient()) netSend({ t: "synReload", r: synRound });
           if (u.player) sfxMagOut();
         }
         function shoot(u, tx, ty, spread) {
@@ -1936,7 +1942,7 @@
             if (u.sinceShot > 0.35) u.spray = 0;
             if (u.sinceShot > 0.08) recoilKick -= recoilKick * Math.min(1, dt * 14);
             curSpread = 0.012 + 0.012 * Math.min(u.spray || 0, 10) + (mm > 0.1 ? 0.04 : 0);
-            if (mouse.down || fireHeld || keys[" "]) {
+            if ((mouse.down && !mlkFireBlock) || fireHeld || keys[" "]) {
               var aa = u.a;
               if (touchAim) {
                 var tg = aimTarget(u, 0.02);
@@ -1978,7 +1984,7 @@
             for (var j = 0; j < units.length; j++) {
               var u = units[j];
               if (!u.alive || u.team === b.team) continue;
-              if (segCircle(b.x, b.y, nx, ny, u.x, u.y, u.r)) {
+              if (segCircle(b.x, b.y, nx, ny, u.x, u.y, u.r) && !rayHit(b.x, b.y, u.x, u.y)) {
                 var hs = segDist(b.x, b.y, nx, ny, u.x, u.y) < 0.3 * u.r;
                 if (b.vis || b.synCl) { hit = true; synBulletHit(b, u, hs); spawnParts(u.x - Math.cos(b.a) * u.r * 0.6, u.y - Math.sin(b.a) * u.r * 0.6, 0.5, 14, "blood", b.a); break; }
                 var wasAlive = u.alive; hurt(u, hs ? 100 : 30, b.by); hit = true;
@@ -1991,7 +1997,7 @@
               }
             }
             b.px = b.x; b.py = b.y; b.x = nx; b.y = ny; b.life -= dt;
-            var wall = !hit && blocked(b.x, b.y, 1);
+            var wall = !hit && rayHit(b.px != null ? b.px : b.x, b.py != null ? b.py : b.y, nx, ny);
             if (wall && b.pl) {
               var hx = b.px, hy = b.py, stp = (nx - b.px) / 10, stq = (ny - b.py) / 10;
               for (var q = 0; q < 10 && !blocked(hx + stp, hy + stq, 1); q++) { hx += stp; hy += stq; }
@@ -2131,7 +2137,9 @@
           { id: "dourado", n: "Dourado", r: 3, p: 1200, u: 0x18181c, d: 0x111114, v: 0xd8a838, vm: 0.75, vr: 0.3, ve: 0x4a3205, h: 0xe6b840, hm: 0.75, hr: 0.28, he: 0x4a3205, g: 0x1a1a1d, l: 0x11151b, sl: 0x1d1d22, rl: 0xc9992f, vg: 0x18181b },
           // só na loja: aparecem no cacifo depois de compradas
           { id: "carmesim", n: "Carmesim", r: 2, p: 800, shop: 1, u: 0x7a1c22, d: 0x4a1216, v: 0x2a1a1c, h: 0x8e1f27, hr: 0.5, g: 0x1a1012, l: 0xff3b3b, le: 0xc02020, sl: 0x6e1a20, rl: 0x4f1418, vg: 0x221416 },
-          { id: "urbano", n: "Urbano", r: 1, p: 400, shop: 1, u: 0x6b6f75, d: 0x3f4248, v: 0x2e3136, h: 0x55595f, hr: 0.7, g: 0x222326, l: 0x11151b, sl: 0x62666c, rl: 0x4a4e54, vg: 0x2a2b2e }
+          { id: "urbano", n: "Urbano", r: 1, p: 400, shop: 1, u: 0x6b6f75, d: 0x3f4248, v: 0x2e3136, h: 0x55595f, hr: 0.7, g: 0x222326, l: 0x11151b, sl: 0x62666c, rl: 0x4a4e54, vg: 0x2a2b2e },
+          { id: "oceano", n: "Oceano", r: 1, p: 450, shop: 1, u: 0x1f5f7a, d: 0x17455a, v: 0x15384a, h: 0x2c7796, hr: 0.7, g: 0x102630, l: 0x42d8ff, le: 0x1b88a8, sl: 0x24677f, rl: 0x1b4e61, vg: 0x142c38 },
+          { id: "violeta", n: "Violeta", r: 2, p: 700, shop: 1, u: 0x563071, d: 0x3d2152, v: 0x29193a, h: 0x6a3d8a, hr: 0.6, g: 0x1d1128, l: 0xc477ff, le: 0x7e3fb8, sl: 0x4d2b66, rl: 0x351f49, vg: 0x211531 }
         ];
         var lk = { on: false, eq: 0, sel: 0, own: SKINS.map(function (s) { return !s.p; }) };
         function skinNow() { return SKINS[lk.on ? lk.sel : lk.eq]; }
@@ -2543,14 +2551,28 @@
           if (sp.on) spUI();
         }
 
-        // ---- desafios diários (só em memória) ----
+        // ---- desafios diários (persistem neste dispositivo e reiniciam à meia-noite) ----
         var CH = [
           { ev: "kill", n: "Elimina 10 inimigos", goal: 10, xp: 200, v: 50 },
           { ev: "round", n: "Vence 2 rondas", goal: 2, xp: 150, v: 30 },
           { ev: "match", n: "Ganha uma partida", goal: 1, xp: 250, v: 80 },
           { ev: "hs", n: "3 tiros na cabeça", goal: 3, xp: 150, v: 40 }
         ];
-        var chPanel = document.getElementById("chPanel"), chList = document.getElementById("chList");
+        var chPanel = document.getElementById("chPanel"), chList = document.getElementById("chList"), chKey = "bpChallenges";
+        function chToday() {
+          var d = new Date();
+          return d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate();
+        }
+        function chSave() {
+          try { localStorage.setItem(chKey, JSON.stringify({ d: chToday(), p: CH.map(function (c) { return c.p; }), got: CH.map(function (c) { return c.got; }) })); } catch (e) {}
+        }
+        function chLoad() {
+          try {
+            var o = JSON.parse(localStorage.getItem(chKey) || "null");
+            if (!o || o.d !== chToday() || !Array.isArray(o.p) || !Array.isArray(o.got)) return;
+            CH.forEach(function (c, i) { c.p = Math.max(0, Math.min(c.goal, +o.p[i] || 0)); c.got = !!o.got[i]; });
+          } catch (e) {}
+        }
         CH.forEach(function (c) {
           c.p = 0; c.got = false;
           var li = document.createElement("li");
@@ -2560,10 +2582,11 @@
           var b = document.createElement("button"); b.type = "button"; b.className = "x-lk-btn is-buy"; b.textContent = "Resgatar"; b.hidden = true;
           b.addEventListener("click", function () {
             if (c.got || c.p < c.goal) return;
-            c.got = true; reward(c.xp, c.v); chUI();
+            c.got = true; reward(c.xp, c.v); chSave(); chUI();
           });
           li.appendChild(b); chList.appendChild(li); c.li = li; c.btn = b;
         });
+        chLoad();
         function chUI() {
           var done = 0, claim = false;
           CH.forEach(function (c) {
@@ -2580,7 +2603,7 @@
         }
         function chEvt(ev) {
           CH.forEach(function (c) { if (c.ev === ev && c.p < c.goal) c.p++; });
-          chUI();
+          chSave(); chUI();
         }
         chUI();
         // painéis laterais: abertos em ecrãs grandes, recolhidos em ecrãs pequenos
@@ -2619,7 +2642,9 @@
         // ---- faixas (atrás do nome na barra de cima) ----
         var BANS = [
           { id: "leao", n: "Faixa Leão", ico: "🦁", bg: "linear-gradient(135deg, #ffc23d, #e8731b 55%, #8a2d0e)" },
-          { id: "caveira", n: "Faixa Caveira", ico: "💀", bg: "repeating-linear-gradient(135deg, rgba(255,255,255,.07) 0 6px, transparent 6px 12px), linear-gradient(135deg, #4a4366, #15121f 60%, #000)" }
+          { id: "caveira", n: "Faixa Caveira", ico: "💀", bg: "repeating-linear-gradient(135deg, rgba(255,255,255,.07) 0 6px, transparent 6px 12px), linear-gradient(135deg, #4a4366, #15121f 60%, #000)" },
+          { id: "aguia", n: "Faixa Águia", ico: "🦅", bg: "linear-gradient(135deg, #b9c8d8, #49657f 55%, #152638)" },
+          { id: "serpente", n: "Faixa Serpente", ico: "🐍", bg: "repeating-linear-gradient(135deg, rgba(255,255,255,.06) 0 5px, transparent 5px 11px), linear-gradient(135deg, #53b66b, #1d6633 55%, #092413)" }
         ];
         var ban = { own: {}, eq: null }, lbName = document.getElementById("lbName"), lkBans = document.getElementById("lkBans");
         function banApply() {
@@ -2649,8 +2674,12 @@
         var SHOP = [
           { k: "skin", id: "carmesim", p: 800 },
           { k: "skin", id: "urbano", p: 400 },
+          { k: "skin", id: "oceano", p: 450 },
+          { k: "skin", id: "violeta", p: 700 },
           { k: "ban", id: "leao", p: 200, r: 1 },
-          { k: "ban", id: "caveira", p: 250, r: 2 }
+          { k: "ban", id: "caveira", p: 250, r: 2 },
+          { k: "ban", id: "aguia", p: 200, r: 1 },
+          { k: "ban", id: "serpente", p: 250, r: 2 }
         ];
         var spGrid = document.getElementById("spGrid");
         SHOP.forEach(function (it) {
@@ -2685,20 +2714,35 @@
           spGrid.appendChild(c); it.card = c; it.btn = b;
         });
         function spOwn(it) { return it.k === "skin" ? !!lk.own[it.si] : !!ban.own[it.id]; }
+        function spDay() {
+          var d = new Date();
+          return Math.floor(new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() / 864e5);
+        }
+        // 4 cartas por dia; passo 3 é coprimo com 8, por isso nunca repete dentro do mesmo dia
+        function spSlots() {
+          var out = [], day = spDay();
+          for (var i = 0; i < 4; i++) out.push((day * 3 + i) % SHOP.length);
+          return out;
+        }
         function spUI() {
-          SHOP.forEach(function (it) {
-            var own = spOwn(it), b = it.btn;
+          var slots = spSlots();
+          SHOP.forEach(function (it, ix) {
+            var own = spOwn(it), b = it.btn, pos = slots.indexOf(ix), show = pos >= 0;
+            it.card.hidden = !show;
+            it.card.style.order = show ? pos + 1 : 99;
             it.card.classList.toggle("is-own", own);
             b.disabled = own || prof.coins < it.p;
             b.textContent = own ? "Comprado" : "Comprar";
             it.need.textContent = !own && prof.coins < it.p ? "Faltam " + (it.p - prof.coins).toLocaleString("pt-PT") + " V" : "";
           });
         }
-        var spTimer = document.getElementById("spTimer");
+        var spTimer = document.getElementById("spTimer"), spLastDay = spDay();
         function spTick() {
           var now = new Date(), mid = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1), s = Math.max(0, Math.floor((mid - now) / 1000));
           function p2(n) { return (n < 10 ? "0" : "") + n; }
           spTimer.textContent = "Renova em " + p2(Math.floor(s / 3600)) + ":" + p2(Math.floor(s / 60) % 60) + ":" + p2(s % 60);
+          var day = spDay();
+          if (day !== spLastDay) { spLastDay = day; spUI(); }
         }
         spTick(); setInterval(spTick, 1000); spUI();
         Array.prototype.forEach.call(document.querySelectorAll("[data-soon]"), function (b) {
@@ -2788,7 +2832,8 @@
         var bmbState = "carried", bmbSite = null, bmbCarrierU = null, bmbFetchU = null, bmbX = 0, bmbY = 0;
         var bmbT = bmbFuseLen, bmbPlantT = 0, bmbBeepT = 0, bmbBeepAt = 0, bmbFlashAt = -1e9, bmbFrame = 0;
         var bmbDefT = 0, bmbDefOn = false, bmbDefX = 0, bmbDefY = 0, bmbDefHp = 0, bmbBotDefU = null, bmbBotDefT = 0;
-        var bmbBtnHeld = false, bmbUiOn = false;
+        var bmbBtnHeld = false, bmbUiOn = false, bmbUiPlant = false, bmbPlantSent = false, bmbPlantStartSent = false,
+          bmbHumanPlantT = 0, bmbPlantOn = false, bmbPlantX = 0, bmbPlantY = 0, bmbPlantHp = 0;
         var bmbBtnEl = document.getElementById("bmbBtn"), bmbPromptEl = document.getElementById("bmbPrompt"),
           bmbPromptTxt = document.getElementById("bmbPromptTxt"), bmbBarEl = document.getElementById("bmbBar");
         function bmbHeld(on) { bmbBtnHeld = on; bmbBtnEl.classList.toggle("is-held", on); }
@@ -2801,6 +2846,8 @@
         bmbBtnEl.addEventListener("contextmenu", function (e) { e.preventDefault(); });
 
         function bmbInZone(x, y, z) { return !!z && x > z.x && x < z.x + z.w && y > z.y && y < z.y + z.h; }
+        // validação online: 16px de margem para o atraso normal das posições remotas
+        function bmbInZoneNet(x, y, z) { return !!z && x > z.x - 16 && x < z.x + z.w + 16 && y > z.y - 16 && y < z.y + z.h + 16; }
         function bmbZonePoint(z) {
           for (var i = 0; i < 60; i++) {
             var qx = z.x + 40 + Math.random() * (z.w - 80), qy = z.y + 40 + Math.random() * (z.h - 80);
@@ -2833,12 +2880,17 @@
           bmbState = "carried"; bmbSite = zones[Math.random() < 0.5 ? 0 : 1];
           bmbT = bmbFuseLen; bmbPlantT = 0; bmbBeepT = 0; bmbBeepAt = 0; bmbFlashAt = -1e9;
           bmbDefT = 0; bmbDefOn = false; bmbBotDefU = null; bmbBotDefT = 0; bmbFetchU = null;
-          var trs = units.filter(function (u) { return u.team === "tr" && u.alive && !u.player && !u.synRemote; });
-          bmbCarrierU = trs.length ? trs[Math.floor(Math.random() * trs.length)] : null;
-          if (bmbCarrierU) {
-            bmbCarrierU.bmbCarrier = true; bmbX = bmbCarrierU.x; bmbY = bmbCarrierU.y;
-            // segue um percurso que acaba no local escolhido
-            bmbCarrierU.path = routes["tr" + bmbSite.n + (Math.random() < 0.5 ? "" : "2")]; bmbCarrierU.wp = 0; bmbCarrierU.bmbRoute = true;
+          bmbHumanPlantT = 0; bmbPlantOn = false; bmbPlantSent = false; bmbPlantStartSent = false;
+          // no cliente o anfitrião anuncia o portador em synG/synB; escolher já aqui
+          // podia mostrar um prompt de plantio errado até chegar a correção da rede
+          if (!synIsClient()) {
+            var trs = units.filter(function (u) { return u.team === "tr" && u.alive; });
+            bmbCarrierU = trs.length ? trs[Math.floor(Math.random() * trs.length)] : null;
+            if (bmbCarrierU) {
+              bmbCarrierU.bmbCarrier = true; bmbX = bmbCarrierU.x; bmbY = bmbCarrierU.y;
+              // segue um percurso que acaba no local escolhido
+              bmbCarrierU.path = routes["tr" + bmbSite.n + (Math.random() < 0.5 ? "" : "2")]; bmbCarrierU.wp = 0; bmbCarrierU.bmbRoute = true;
+            }
           }
           bmbHeld(false); bmbUi(false, 0);
         }
@@ -2940,15 +2992,50 @@
           bmbFeed("A bomba explodiu");
           endRound("tr");
         }
-        function bmbUi(on, p) {
-          if (on !== bmbUiOn) {
-            bmbUiOn = on;
+        function bmbUi(on, p, plant) {
+          on = !!on; plant = !!plant;
+          if (on !== bmbUiOn || plant !== bmbUiPlant) {
+            bmbUiOn = on; bmbUiPlant = plant;
             bmbPromptEl.classList.toggle("is-on", on);
             bmbBtnEl.classList.toggle("is-on", on && xCoarse.matches);
-            bmbPromptTxt.innerHTML = xCoarse.matches ? "Mantém <b>DESARMAR</b> 5 s" : "Mantém <b>E</b> 5 s para desarmar a bomba";
+            bmbPromptTxt.innerHTML = plant
+              ? (xCoarse.matches ? "Mantém <b>PLANTAR</b> 3 s" : "Mantém <b>E</b> 3 s para plantar a bomba")
+              : (xCoarse.matches ? "Mantém <b>DESARMAR</b> 5 s" : "Mantém <b>E</b> 5 s para desarmar a bomba");
+            var lab = bmbBtnEl.querySelector("span");
+            if (lab) lab.textContent = plant ? "PLANTAR" : "DESARMAR";
+            bmbBtnEl.setAttribute("aria-label", plant ? "Plantar a bomba (manter premido)" : "Desarmar a bomba (manter premido)");
           }
           bmbBarEl.style.width = Math.round(p * 100) + "%";
           bmbBtnEl.style.setProperty("--bmb-p", p.toFixed(3));
+        }
+        // plantar como humano TR: local no anfitrião/solo; no cliente, o anfitrião valida início, fim e os 3 s
+        function bmbHumanPlantStep(dt, asClient) {
+          if (bmbState !== "carried") {
+            bmbPlantOn = false; bmbHumanPlantT = 0;
+            if (bmbUiOn && bmbUiPlant) bmbUi(false, 0, true);
+            return false;
+          }
+          var pl = player, can = !!(pl && pl.alive && pl.team === "tr" && pl.bmbCarrier && bmbInZone(pl.x, pl.y, bmbSite));
+          var holding = can && (keys.e || bmbBtnHeld);
+          if (holding && !bmbPlantOn) { bmbPlantOn = true; bmbHumanPlantT = 0; bmbPlantX = pl.x; bmbPlantY = pl.y; bmbPlantHp = pl.hp; }
+          else if (!holding) {
+            bmbPlantOn = false; bmbHumanPlantT = 0;
+            bmbPlantSent = false; bmbPlantStartSent = false;
+          }
+          if (bmbPlantOn) {
+            if (asClient && !bmbPlantStartSent) bmbPlantStartSent = netSend({ t: "synPlant", r: synRound, ph: "start" });
+            // mexer ou levar dano reinicia o plantio e obriga o anfitrião a fixar nova âncora
+            if (Math.hypot(pl.x - bmbPlantX, pl.y - bmbPlantY) > 10 || pl.hp < bmbPlantHp) { bmbHumanPlantT = 0; bmbPlantX = pl.x; bmbPlantY = pl.y; bmbPlantHp = pl.hp; bmbPlantStartSent = false; }
+            else bmbHumanPlantT += dt;
+            if (bmbHumanPlantT >= bmbPlantLen) {
+              bmbPlantOn = false; bmbHumanPlantT = 0;
+              if (asClient) {
+                if (!bmbPlantSent) bmbPlantSent = netSend({ t: "synPlant", r: synRound, ph: "end" });
+              } else bmbPlant(pl);
+            }
+          }
+          bmbUi(can, Math.min(1, bmbHumanPlantT / bmbPlantLen), true);
+          return can;
         }
         function bmbHud() {
           if (bmbState !== "planted") return;
@@ -2964,9 +3051,10 @@
             if (cu && !cu.alive) { cu.bmbCarrier = false; bmbX = cu.x; bmbY = cu.y; bmbCarrierU = null; bmbState = "dropped"; bmbPlantT = 0; }
             else if (cu) { bmbX = cu.x; bmbY = cu.y; if (cu.bmbPlantTick !== bmbFrame) bmbPlantT = 0; }
           }
+          var humanPlantUi = bmbHumanPlantStep(dt, false);
           if (bmbState === "dropped") {
             var near = null, nd = 1e9;
-            units.forEach(function (u) { if (u.alive && u.team === "tr" && !u.player) { var d = Math.hypot(u.x - bmbX, u.y - bmbY); if (d < nd) { nd = d; near = u; } } });
+            units.forEach(function (u) { if (u.alive && u.team === "tr") { var d = Math.hypot(u.x - bmbX, u.y - bmbY); if (d < nd) { nd = d; near = u; } } });
             bmbFetchU = near;
             if (near && nd < 30) bmbMakeCarrier(near);
           }
@@ -2989,7 +3077,7 @@
               if (bmbDefT >= bmbDefuseLen) { bmbDefuse(); bmbFrame++; return; }
             }
             bmbUi(inR, Math.min(1, bmbDefT / bmbDefuseLen));
-          } else if (bmbUiOn) bmbUi(false, 0);
+          } else if (bmbUiOn && !humanPlantUi) bmbUi(false, 0);
           bmbFrame++;
         }
         // minimapa e vista de cima: bomba (laranja, a piscar se plantada) e anel no portador
@@ -4315,10 +4403,10 @@
           var fx = fc.getContext("2d"), fgr = fx.createRadialGradient(32, 32, 0, 32, 32, 32);
           fgr.addColorStop(0, "rgba(255,255,235,1)"); fgr.addColorStop(0.25, "rgba(255,220,120,.95)"); fgr.addColorStop(0.6, "rgba(255,150,40,.45)"); fgr.addColorStop(1, "rgba(255,120,30,0)");
           fx.fillStyle = fgr; fx.fillRect(0, 0, 64, 64);
-          var flashM = new T.MeshBasicMaterial({ map: new T.CanvasTexture(fc), transparent: true, blending: T.AdditiveBlending, depthWrite: false, depthTest: false, fog: false, side: T.DoubleSide });
+          var fpFlashM = new T.MeshBasicMaterial({ map: new T.CanvasTexture(fc), transparent: true, blending: T.AdditiveBlending, depthWrite: false, depthTest: false, fog: false, side: T.DoubleSide });
           var flash = new T.Group(); flash.position.set(0, 0.008, -0.61); gun.add(flash);
-          flash.add(new T.Mesh(new T.PlaneGeometry(0.22, 0.22), flashM));
-          var fl2 = new T.Mesh(new T.PlaneGeometry(0.12, 0.34), flashM); fl2.rotation.set(Math.PI / 2, 0, 0); fl2.position.z = -0.1; flash.add(fl2);
+          flash.add(new T.Mesh(new T.PlaneGeometry(0.22, 0.22), fpFlashM));
+          var fl2 = new T.Mesh(new T.PlaneGeometry(0.12, 0.34), fpFlashM); fl2.rotation.set(Math.PI / 2, 0, 0); fl2.position.z = -0.1; flash.add(fl2);
           var fl3 = fl2.clone(); fl3.rotation.set(Math.PI / 2, Math.PI / 2, 0); flash.add(fl3);
           flash.visible = false;
           var mLight = new T.PointLight(0xffc070, 0, 6, 2); mLight.position.set(0, 0.008, -0.66); gun.add(mLight);
@@ -5342,7 +5430,7 @@
         // o anfitrião corre os bots e decide as rondas; cada cliente envia o seu jogador e recebe o resto
         var synEndOk = false, synPT = 0, synST = 0, synWaitT = 0;
         // synRound: a ronda a que pertencem as unidades locais (no anfitrião, em "wait" round já avançou)
-        var synRound = 0, synGraceT = 0, synAskT = 0, SYN_ASK = 9, SYN_GRACE = 0.6;
+        var synRound = 0, synGraceT = 0, synAskT = 0, SYN_ASK = 9, SYN_GRACE = 0.6, synBombPend = null;
         function synGMsg() {
           return { t: "synG", r: round, s: { ct: score.ct, tr: score.tr }, seed: netState.seed, map: mapId,
             c: bmbCarrierU ? bmbCarrierU.synK : "", z: zones.indexOf(bmbSite) };
@@ -5387,7 +5475,11 @@
             units = []; bullets = []; puffs = []; parts = []; player = null;
             var myId = netState.peer && netState.peer.id, me = netState.me || { team: "ct", slot: 0 };
             ["ct", "tr"].forEach(function (tm) {
-              for (var i = 0; i < 5; i++) { var u = mkUnit(tm, false, i); u.synK = tm + i; units.push(u); }
+              for (var i = 0; i < 5; i++) {
+                var u = mkUnit(tm, false, i); u.synK = tm + i;
+                u.synAmmo = 30; u.synShots = []; u.synLastF = 0; u.synReloadAt = 0; u.synPosT = 0;
+                units.push(u);
+              }
             });
             netPlayers.forEach(function (p) {
               if (!p || p.id === myId) return;
@@ -5405,9 +5497,10 @@
           } finally { Math.random = synRand; }
           synPT = 0; synST = 0; synWaitT = 0; synAskT = 0;
           synRound = round;
+          if (netState.role === "client" && synBombPend && synBombPend.r === round) synBomb(synBombPend.c, synBombPend.z);
           synGraceT = netState.role === "client" ? SYN_GRACE : 0;
           if (round === 1) synStats = {};
-          synBLast = bmbState; synBT = 0; synDefSent = false;
+          synBLast = bmbState; synBLastC = bmbCarrierU ? bmbCarrierU.synK : ""; synBT = 0; synDefSent = false;
           if (netState.role === "host") netBroadcast(synGMsg());
           hud();
         }
@@ -5419,6 +5512,7 @@
           if (!u || u === bmbCarrierU) return;
           if (bmbCarrierU) bmbCarrierU.bmbCarrier = false;
           bmbCarrierU = u; u.bmbCarrier = true; bmbX = u.x; bmbY = u.y;
+          if (bmbUiOn && bmbUiPlant) bmbUi(false, 0, true);
         }
         function synOnEnd(winner) {
           if (!synIsHost()) return;
@@ -5427,12 +5521,42 @@
           netBroadcast({ t: "synR", w: winner, s: { ct: score.ct, tr: score.tr }, r: round, st: synStats });
         }
         // ---- 6B-2: tiros, dano, mortes e bomba (o anfitrião decide o dano) ----
-        var synStats = {}, synBLast = "", synBT = 0, synDefSent = false;
+        var synStats = {}, synBLast = "", synBLastC = "", synBT = 0, synDefSent = false;
         // tiro local → rede: cliente envia o do seu jogador; anfitrião difunde o seu e os dos bots
         function synOnShot(u, a) {
           var m = { t: "synF", k: u.synK, a: Math.round(a * 1000) / 1000, r: synRound };
           if (netState.role === "client") { if (u.player) netSend(m); }
           else netBroadcast(m);
+        }
+        // validação mínima no anfitrião: cadência, carregador, distância, linha de vista e ângulo
+        function synNow() { return performance.now() / 1000; }
+        function synCanShoot(u, a) {
+          var now = synNow();
+          if (u.synReloadAt && now >= u.synReloadAt) { u.synAmmo = 30; u.synReloadAt = 0; }
+          if (u.synLastF && now - u.synLastF < 0.085) return false;
+          if ((u.synAmmo || 0) <= 0) return false;
+          u.synAmmo--; u.synLastF = now;
+          if (u.synAmmo <= 0) u.synReloadAt = now + 2;
+          u.synShots = (u.synShots || []).filter(function (q) { return now - q.t < 1.5; });
+          // a posição alvo mais recente do cliente é a origem autoritativa do tiro;
+          // se o jogador se mexer depois de disparar, o acerto continua a ser validado daí
+          u.synShots.push({ t: now, a: a, x: u.synTx == null ? u.x : u.synTx, y: u.synTy == null ? u.y : u.synTy });
+          return true;
+        }
+        function synTakeShot(u, v, hs) {
+          var now = synNow();
+          u.synShots = (u.synShots || []).filter(function (q) { return now - q.t < 1.5; });
+          for (var i = u.synShots.length - 1; i >= 0; i--) {
+            var q = u.synShots[i];
+            var sx = typeof q.x === "number" ? q.x : u.x, sy = typeof q.y === "number" ? q.y : u.y;
+            var d = Math.hypot(v.x - sx, v.y - sy);
+            if (d > 780 || rayHit(sx, sy, v.x, v.y)) continue;
+            var want = Math.atan2(v.y - sy, v.x - sx), diff = Math.abs(botAngDiff(q.a, want));
+            var tol = Math.atan((v.r + 8) / Math.max(30, d)) + 0.12;
+            var hsTol = Math.atan((v.r * 0.35 + 3) / Math.max(30, d)) + 0.03;
+            if (diff <= tol && (!hs || diff <= hsTol)) { u.synShots.splice(i, 1); return true; }
+          }
+          return false;
         }
         // bala só visual (sem dano) de outra unidade
         function synSpawnVis(u, a) {
@@ -5478,10 +5602,13 @@
         // anfitrião: estado da bomba quando muda e a cada ~1 s plantada
         function synBCheck(dt) {
           synBT += dt;
-          if (bmbState === synBLast && !(bmbState === "planted" && synBT >= 1)) return;
-          synBLast = bmbState; synBT = 0;
+          // recolher a bomba na mesma frame em que o portador morre mantém o estado "carried";
+          // o que muda é o portador, por isso ele também faz parte da assinatura difundida
+          var carrierK = bmbCarrierU ? bmbCarrierU.synK : "";
+          if (bmbState === synBLast && carrierK === synBLastC && !(bmbState === "planted" && synBT >= 1)) return;
+          synBLast = bmbState; synBLastC = carrierK; synBT = 0;
           netBroadcast({ t: "synB", st: bmbState, x: synR(bmbX), y: synR(bmbY), bt: Math.round(bmbT * 10) / 10,
-            site: zones.indexOf(bmbSite), c: bmbCarrierU ? bmbCarrierU.synK : "" });
+            site: zones.indexOf(bmbSite), c: carrierK });
         }
         // anfitrião: desarme de 5 s pelos humanos remotos que mantêm E / DESARMAR
         function synDefStep(dt) {
@@ -5503,6 +5630,7 @@
         // cliente: a bomba só tem aspeto (seguir o portador, relógio, bipes, barra de desarme); decide o anfitrião
         function synBmbClient(dt) {
           if (bmbState === "carried" && bmbCarrierU) { bmbX = bmbCarrierU.x; bmbY = bmbCarrierU.y; }
+          if (bmbState === "carried") { bmbHumanPlantStep(dt, true); synDefSend(false); return; }
           if (bmbState !== "planted") { if (bmbUiOn) bmbUi(false, 0); synDefSend(false); return; }
           bmbT = Math.max(0, bmbT - dt); bmbBeepT -= dt;
           if (bmbBeepT <= 0) { bmbBeep(); bmbBeepT += bmbT > 10 ? 1 : 0.25 + 0.75 * Math.max(0, bmbT) / 10; }
@@ -5562,7 +5690,31 @@
           if (!synIsHost() || !conn || phase === "lobby" || m.r !== round) return;
           var u = synUnit(String(m.k));
           if (!u || !u.synRemote || u.synId !== conn.peer) return;
-          synTarget(u, m.x, m.y, synNum(m.a) / 100); // vida e morte: só o anfitrião decide
+          var nx = synNum(m.x), ny = synNum(m.y), na = synNum(m.a);
+          if (nx === null || ny === null || na === null || blocked(nx, ny, u.r)) return;
+          var now = synNow();
+          if (u.synPosT) {
+            var maxD = 24 + Math.max(0, now - u.synPosT) * 280;
+            if (Math.hypot(nx - u.x, ny - u.y) > maxD) return; // teletransporte/velocidade impossível
+          }
+          u.synPosT = now;
+          if (u.synPlantS) {
+            // posições seguintes ao pedido de início: a primeira serve de âncora;
+            // mexer mais de 16px ou sair da zona interrompe o plantio no anfitrião
+            if (u.synPlantS.x === null) { u.synPlantS.x = nx; u.synPlantS.y = ny; }
+            else if (Math.hypot(nx - u.synPlantS.x, ny - u.synPlantS.y) > 16) u.synPlantS.moved = true;
+            if (bmbInZoneNet(nx, ny, bmbSite)) { if (!u.synPlantS.zoneSince) u.synPlantS.zoneSince = now; }
+            else u.synPlantS.zoneSince = 0;
+          }
+          synTarget(u, nx, ny, na / 100); // vida e morte: só o anfitrião decide
+        });
+        // anfitrião ← cliente: recarga manual. Só conta passado o tempo real de recarregar.
+        netOn("synReload", function (m, conn) {
+          if (!synIsHost() || !conn || phase === "lobby" || m.r !== round) return;
+          var u = null;
+          units.forEach(function (q) { if (q.synRemote && q.synId === conn.peer) u = q; });
+          if (!u || !u.alive) return;
+          u.synAmmo = 0; u.synReloadAt = synNow() + 2;
         });
         // cliente ← anfitrião: estado de todas as unidades (menos a minha) e relógio
         netOn("synS", function (m) {
@@ -5621,8 +5773,9 @@
           if (typeof m.seed === "number") netState.seed = m.seed;
           var synMapFix = typeof m.map === "string" && MAPS.hasOwnProperty(m.map) && m.map !== mapId;
           if (synMapFix) mapSet(m.map); // cliente atrasado: o mapa do anfitrião manda
-          if (phase === "lobby") return; // a 1.ª ronda é construída por leaveLobby com a mesma semente
           var r = m.r | 0;
+          synBombPend = { r: r || 1, c: String(m.c || ""), z: typeof m.z === "number" ? m.z : -1 };
+          if (phase === "lobby") return; // a 1.ª ronda ainda não tem units; synStartRound aplica synBombPend
           if (phase === "over") { if (r !== 1) return; } // só uma nova partida tira do fim de jogo
           else if (r < synRound) return; // synG atrasado de uma ronda antiga
           synAskT = 0;
@@ -5647,6 +5800,7 @@
           if (!u || u === player || !u.alive || a === null) return;
           if (synIsHost()) {
             if (!conn || !u.synRemote || u.synId !== conn.peer) return;
+            if (!synCanShoot(u, a)) return;
             netBroadcast({ t: "synF", k: u.synK, a: a, r: round });
           }
           synSpawnVis(u, a);
@@ -5658,8 +5812,9 @@
           units.forEach(function (u) { if (u.synRemote && u.synId === conn.peer) by = u; });
           var v = synUnit(String(m.k));
           if (!by || !by.alive || !v || !v.alive || v.team === by.team) return;
-          var hs = !!m.hs;
-          hurt(v, hs ? 100 : 30, by);
+          var hs = !!m.hs, dmg = hs ? 100 : 30;
+          if ((hs && m.d !== 100) || (!hs && m.d !== 30) || !synTakeShot(by, v, hs)) return;
+          hurt(v, dmg, by);
           if (!v.alive) onKill(by, v, hs);
         });
         // cliente ← anfitrião: alguém morreu (killfeed, aviso de morte, som e desafio do autor)
@@ -5694,6 +5849,34 @@
             bmbFeed(st === "exploded" ? "A bomba explodiu" : "Bomba desarmada");
           }
           hud();
+        });
+        // anfitrião ← cliente: início/fim do plantio; validar portador, equipa, zona, imobilidade e os 3 s
+        // recusa avisa o cliente, para ele libertar o pedido e poder repetir sem largar a tecla
+        function synPlantKo(conn, r) {
+          if (conn && conn.open) { try { conn.send({ t: "synPlantKo", r: r }); } catch (e) {} }
+        }
+        netOn("synPlant", function (m, conn) {
+          if (!synIsHost() || !conn || phase !== "play" || m.r !== round || bmbState !== "carried") return;
+          var by = null;
+          units.forEach(function (u) { if (u.synRemote && u.synId === conn.peer) by = u; });
+          if (!by || !by.alive || by.team !== "tr" || !by.bmbCarrier) return;
+          var ph = String(m.ph || "end"), now = synNow();
+          if (ph === "start") { by.synPlantS = { t: now, x: null, y: null, hp: by.hp, moved: false, zoneSince: 0 }; return; }
+          if (ph !== "end" || !by.synPlantS) { synPlantKo(conn, m.r); return; }
+          var elapsed = now - by.synPlantS.t;
+          // o mínimo é o que conta; o máximo é só uma folga larga para clientes lentos
+          if (elapsed < bmbPlantLen - 0.5 || elapsed > bmbPlantLen + 30) { synPlantKo(conn, m.r); return; }
+          if (by.synPlantS.moved || by.hp < by.synPlantS.hp) { synPlantKo(conn, m.r); return; }
+          if (!by.synPlantS.zoneSince || now - by.synPlantS.zoneSince < bmbPlantLen - 0.5) { synPlantKo(conn, m.r); return; }
+          var px = by.synTx == null ? by.x : by.synTx, py = by.synTy == null ? by.y : by.synTy;
+          if (!bmbInZoneNet(px, py, bmbSite)) { synPlantKo(conn, m.r); return; }
+          by.synPlantS = null;
+          bmbPlant(by);
+        });
+        // cliente ← anfitrião: plantio recusado — repor os pedidos para o cliente poder tentar outra vez
+        netOn("synPlantKo", function (m) {
+          if (!synIsClient() || (m.r | 0) !== synRound) return;
+          bmbPlantSent = false; bmbPlantStartSent = false; bmbPlantOn = false; bmbHumanPlantT = 0;
         });
         // anfitrião ← cliente: o humano remoto mantém (ou largou) o desarme
         netOn("synD", function (m, conn) {

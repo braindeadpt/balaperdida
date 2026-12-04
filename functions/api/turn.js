@@ -1,4 +1,36 @@
-import { json, notFound } from "./_lib.js";
+// O endpoint TURN devolve credenciais de relay. Ao contrário dos endpoints de
+// conta/ranking, não pode usar ACAO "*": só origens de desenvolvimento local
+// recebem CORS; em produção o cliente é same-origin e não precisa dele.
+function turnCorsHeaders(request) {
+  const none = { vary: "origin" };
+  const origin = request.headers.get("origin") || "";
+  if (!origin) return none;
+  try {
+    const u = new URL(origin);
+    const local = u.protocol === "http:" && (u.hostname === "localhost" || u.hostname === "127.0.0.1" || u.hostname === "[::1]");
+    if (!local) return none;
+    return {
+      "access-control-allow-origin": origin,
+      "access-control-allow-methods": "GET, OPTIONS",
+      "access-control-allow-headers": "content-type",
+      "access-control-max-age": "86400",
+      vary: "origin",
+    };
+  } catch (e) {
+    return none;
+  }
+}
+
+function turnJson(request, body, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...turnCorsHeaders(request) },
+  });
+}
+
+function turnPreflight(request) {
+  return new Response(null, { status: 204, headers: turnCorsHeaders(request) });
+}
 
 // GET /api/turn -> {urls, username, credential}
 //
@@ -113,9 +145,10 @@ function fromStatic(env) {
 }
 
 export async function onRequest({ request, env }) {
-  if (request.method !== "GET") return notFound();
+  if (request.method === "OPTIONS") return turnPreflight(request);
+  if (request.method !== "GET") return turnJson(request, { err: "not found" }, 404);
   if (!env.TURNIX_API_TOKEN && !(env.TURN_URLS && env.TURN_USERNAME && env.TURN_CREDENTIAL)) {
-    return json({ err: "turn não configurado" }, 503);
+    return turnJson(request, { err: "turn não configurado" }, 503);
   }
 
   const ip = clientIp(request);
@@ -128,7 +161,7 @@ export async function onRequest({ request, env }) {
   } catch (e) {}
   if (cached && cached.username && cached.credential) {
     if (!cached.exp || cached.exp > Date.now()) {
-      return json({ urls: cached.urls, username: cached.username, credential: cached.credential });
+      return turnJson(request, { urls: cached.urls, username: cached.username, credential: cached.credential });
     }
   }
 
@@ -142,8 +175,8 @@ export async function onRequest({ request, env }) {
   }
   if (fresh && fresh.limit) {
     const st = fromStatic(env);
-    if (st) return json(st);
-    return json({ err: "turn limite de tráfego atingido" }, 503);
+    if (st) return turnJson(request, st);
+    return turnJson(request, { err: "turn limite de tráfego atingido" }, 503);
   }
   if (fresh) {
     // Guarda só enquanto a credencial for válida (com 5 min de margem).
@@ -156,10 +189,10 @@ export async function onRequest({ request, env }) {
         { expirationTtl: keep }
       );
     } catch (e) {}
-    return json(fresh.cred);
+    return turnJson(request, fresh.cred);
   }
 
   const st = fromStatic(env);
-  if (!st) return json({ err: "turn indisponível" }, 502);
-  return json(st);
+  if (!st) return turnJson(request, { err: "turn indisponível" }, 502);
+  return turnJson(request, st);
 }

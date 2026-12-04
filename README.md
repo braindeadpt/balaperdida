@@ -6,17 +6,17 @@ FPS 3D tático para browser: 5 rondas, CT vs TR, modo bomba, bots, skins, loja, 
 
 O código foi extraído do site publicado em <https://balaperdida.pages.dev> em 2026-12-01, porque não existia repositório nem cópia local. É a versão **que está no ar**, sem build: o ficheiro é o mesmo que o browser recebe.
 
-> **Falta o backend.** O projeto é Cloudflare Pages com Functions (`/api/login`, `/api/me`, `/api/register`, `/api/top`). As Functions não são recuperáveis pela API da Cloudflare nem pelo site publicado. Sem esse código não há contas, ranking nem gravação de perfil em produção.
+> **Backend incluído.** O projeto é Cloudflare Pages com Functions versionadas em `functions/api/` (`/api/login`, `/api/me`, `/api/register`, `/api/top`, `/api/turn`). Ver `API.md` para o contrato e limites conhecidos.
 
 ## Estrutura
 
-Tudo vive num único `index.html` (5 657 linhas, ~381 KB):
+O jogo vive num único `index.html` (agora >6 000 linhas, ~400 KB); o backend vive em `functions/api/`:
 
-| Linhas | Conteúdo |
+| Zona | Conteúdo |
 | --- | --- |
-| 1–877 | HTML, CSS, HUD, painéis (cacifo, loja, desafios, novidades) |
-| 877–5534 | Motor do jogo: mapas, unidades, bots, armas, bomba, 3D, rede, sincronização |
-| 5534–5657 | PWA (manifesto, ícone, registo do service worker) |
+| início do `index.html` | HTML, CSS, HUD, painéis (cacifo, loja, desafios, novidades) |
+| script principal | Motor do jogo: mapas, unidades, bots, armas, bomba, 3D, rede, sincronização |
+| scripts finais | PWA (manifesto, ícone, registo do service worker) |
 
 Dependências externas carregadas por CDN, sem cópia local: `three@0.147.0` e `peerjs@1.5.4`.
 
@@ -26,7 +26,7 @@ Dependências externas carregadas por CDN, sem cópia local: `three@0.147.0` e `
 python3 -m http.server 8080   # ou: npx serve .
 ```
 
-Abre <http://localhost:8080>. Fora de `*.pages.dev`, o cliente aponta a API para `https://balaperdida.pages.dev`, por isso contas e ranking continuam a funcionar; o jogo em si corre 100% no browser.
+Abre <http://localhost:8080>. Fora de `*.pages.dev`, o cliente aponta a API para `https://balaperdida.pages.dev`. As Functions respondem a `OPTIONS`/CORS para permitir desenvolvimento local em `localhost`; para testar o backend sem depender da produção, usa antes `npx wrangler pages dev .`. O jogo em si corre no browser.
 
 ## Publicar
 
@@ -45,9 +45,7 @@ Duas vias, ambas no mesmo projeto Pages (as Functions `/api/*` ficam onde estão
 npx wrangler pages deploy . --project-name balaperdida
 ```
 
-Isto substitui o conteúdo estático. **Não** substitui as Functions, que não estão aqui.
-
-> Não apagues o projeto Pages `balaperdida` para "começar de novo": as Functions `/api/*` vivem lá dentro e não existe cópia do código delas. Perder o projeto é perder contas e ranking.
+Isto publica o conteúdo estático e as Pages Functions versionadas em `functions/api/`. Não apagues o projeto Pages `balaperdida` para “começar de novo”: o namespace KV `DB` com contas/ranking continua associado ao projeto.
 
 ## Multijogador (TURN)
 
@@ -69,21 +67,12 @@ O perfil (nível, XP, moedas, skins, estatísticas) é escrito em `localStorage`
 - O progresso é guardado no dispositivo e sincronizado; sem ligação, fica em fila e chega quando a rede voltar.
 - `three` 0.147 é de dezembro de 2022.
 
-## Cuidado: as Functions vivem dentro de cada deployment
+## Pages Functions e KV
 
-O `/api/*` (login, perfil, ranking) não é um serviço à parte: são Pages Functions
-que existem **dentro de cada deployment** do projeto `balaperdida`, ligadas ao
-namespace KV `DB` (`50cf4e4f0d9342e38263835336ce9c8a`). O código delas não está
-neste repositório, portanto um deploy daqui substitui o deployment inteiro e o
-`/api/*` passa a devolver o HTML do SPA. Aconteceu a 2026-12-01 e foi revertido.
-
-Reverter: dashboard → Workers & Pages → `balaperdida` → Deployments → ⋯ →
-**Rollback**, ou
-
-```bash
-curl -X POST -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
-  "https://api.cloudflare.com/client/v4/accounts/<ACC>/pages/projects/balaperdida/deployments/<ID>/rollback"
-```
+O `/api/*` (login, perfil, ranking, TURN) é servido por Pages Functions dentro do
+projeto `balaperdida`, ligadas ao namespace KV `DB`
+(`50cf4e4f0d9342e38263835336ce9c8a`). O código está em `functions/api/`, por isso
+um deploy normal do repositório já não apaga o backend.
 
 O workflow inclui um passo de guarda que aborta o deploy quando não existe
 `functions/` nem `_worker.js` no repositório.

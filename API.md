@@ -1,7 +1,7 @@
 # Contrato da API `/api/*`
 
-Mapeamento do que o cliente (`index.html`) usa e do que o servidor em produção
-responde hoje. Serve de base para reconstruir as Pages Functions em `functions/api/`.
+Mapeamento do que o cliente (`index.html`) usa e do contrato implementado pelas
+Pages Functions versionadas em `functions/api/`.
 
 Método: leitura do código do cliente + sondagem do deployment em produção +
 leitura do KV `DB` (`50cf4e4f0d9342e38263835336ce9c8a`) + uma conta de teste
@@ -39,6 +39,26 @@ nada a partir de uma leitura imediatamente a seguir a uma escrita.
 Qualquer outro caminho `/api/*`, ou método errado num caminho conhecido
 (`GET /api/login`, `DELETE /api/me`), devolve `404 {"err":"not found"}` — há um
 apanha-tudo, e `/api/*` nunca cai no fallback do SPA.
+
+## CORS e desenvolvimento local
+
+As respostas JSON de conta/ranking incluem `access-control-allow-origin: *` e
+`OPTIONS` responde `204` com `content-type`/`authorization` permitidos. Isto
+permite correr o cliente em `http://localhost:*` contra a API publicada.
+
+`/api/turn` é a exceção porque devolve credenciais de relay: em produção é
+usado em same-origin e, para desenvolvimento, só devolve CORS quando o `Origin`
+é `http://localhost:*`, `http://127.0.0.1:*` ou `http://[::1]:*`, ecoando essa
+origem com `vary: origin`. Sites arbitrários não conseguem ler as credenciais
+no browser por causa deste endpoint.
+
+O modelo de autenticação usa bearer tokens enviados explicitamente em
+`Authorization`; não há cookies nem credenciais de browser anexadas
+automaticamente. Por isso `*` não entrega dados autenticados a outros sites por
+si só: `GET/PUT /api/me` continuam a exigir um token válido. Os endpoints
+públicos (`/api/top`, `/api/turn`, login/register) já eram alcançáveis por
+qualquer cliente não-browser. Ainda assim, convém vigiar abuso/quota do TURN e
+adicionar rate limiting/Turnstile numa fase seguinte.
 
 ## Validação do nome
 
@@ -111,5 +131,5 @@ bown:["caveira","leao"], stats:{kills:74, deaths:21, hs:49, wins:8, matches:8}}}
    Nota: o `PUT` aceitou `lvl: 9999` e moedas até 1e8, portanto a economia não é
    validada de forma séria — qualquer cliente pode forjar nível e ranking.
 2. Se `own`/`eq`/`banner` inválidos quebram a interface (armazenam-se como vêm).
-3. Sem rate limiting nem CORS observados (CORS não é preciso: same-origin).
+3. Sem rate limiting. CORS/`OPTIONS` existem para desenvolvimento local; `/api/turn` já restringe origens, mas o abuso por clientes não-browser e a quota do relay continuam a precisar de rate limiting/Turnstile.
 4. Limite do ranking: o servidor devolve todos; o cliente mostra 20.

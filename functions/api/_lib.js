@@ -8,11 +8,24 @@ export const TOP_KEY = "top";
 // 3 a 14 caracteres: letras latinas com acento, dígitos, espaço, - e _
 export const NAME_RE = /^[A-Za-z0-9À-ÖØ-öø-ÿ _-]{3,14}$/;
 
+const CORS_HEADERS = {
+  "access-control-allow-origin": "*",
+  "access-control-allow-methods": "GET, POST, PUT, OPTIONS",
+  "access-control-allow-headers": "content-type, authorization",
+  "access-control-max-age": "86400",
+};
+
 export function json(body, status = 200) {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
+    headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...CORS_HEADERS },
   });
+}
+
+// Desenvolvimento local: o cliente em localhost usa a API publicada, por isso
+// os preflights OPTIONS têm de responder antes da validação do método real.
+export function preflight() {
+  return new Response(null, { status: 204, headers: CORS_HEADERS });
 }
 
 export function notFound() {

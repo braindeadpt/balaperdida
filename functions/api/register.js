@@ -1,7 +1,8 @@
-import { json, notFound, nameKey, randHex, hashPass, normalizeProfile, NAME_RE, newToken, putTop, readBody } from "./_lib.js";
+import { json, notFound, preflight, nameKey, randHex, hashPass, normalizeProfile, NAME_RE, newToken, putTop, readBody } from "./_lib.js";
 
 // POST /api/register {name, pass, profile} -> {name, profile, token}
 export async function onRequest({ request, env }) {
+  if (request.method === "OPTIONS") return preflight();
   if (request.method !== "POST") return notFound();
   const body = await readBody(request);
   const name = typeof body.name === "string" ? body.name.trim() : "";
