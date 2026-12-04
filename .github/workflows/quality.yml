@@ -67,4 +67,7 @@ jobs:
             sleep 1
           done
           curl -fsS http://127.0.0.1:8787/health >/dev/null
+          TOKEN=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+          npx wrangler kv key put "t:$TOKEN" "u:testeci" --binding DB --local >/dev/null
+          npx wrangler kv key put "u:testeci" '{"name":"TesteCI","profile":{"lvl":1}}' --binding DB --local >/dev/null
           node test/ws-integration.mjs

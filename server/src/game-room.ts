@@ -1,10 +1,32 @@
 import { DurableObject } from "cloudflare:workers";
 import { RoomEngine } from "./engine";
 
-type Attachment = { playerId?: string };
+type Attachment = {
+  playerId?: string;
+  accountKey?: string;
+  accountName?: string;
+};
+
+type StoredTicket = {
+  accountKey: string;
+  accountName: string;
+  expiresAt: number;
+};
+
+const TICKET_MS = 60_000;
 
 function json(data: unknown) {
   return JSON.stringify(data);
+}
+
+function randomHex(bytes: number) {
+  const out = new Uint8Array(bytes);
+  crypto.getRandomValues(out);
+  return Array.from(out, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+function validAccountName(name: unknown): name is string {
+  return typeof name === "string" && /^[A-Za-z0-9À-ÖØ-öø-ÿ _-]{3,14}$/.test(name);
 }
 
 export class GameRoom extends DurableObject<Env> {
@@ -20,9 +42,44 @@ export class GameRoom extends DurableObject<Env> {
     });
   }
 
-  async fetch(_request: Request): Promise<Response> {
+  async fetch(request: Request): Promise<Response> {
+    const url = new URL(request.url);
+
+    if (url.pathname === "/ticket") {
+      if (request.method !== "POST") return Response.json({ err: "not found" }, { status: 404 });
+      const accountKey = request.headers.get("x-account-key") || "";
+      let accountName = "";
+      try { accountName = decodeURIComponent(request.headers.get("x-player-name") || ""); } catch { accountName = ""; }
+      if (!accountKey.startsWith("u:") || !validAccountName(accountName)) {
+        return Response.json({ err: "Conta inválida" }, { status: 401 });
+      }
+
+      await this.cleanTickets();
+      const ticket = randomHex(32);
+      const stored: StoredTicket = { accountKey, accountName, expiresAt: Date.now() + TICKET_MS };
+      await this.ctx.storage.put("ticket:" + ticket, stored);
+      return Response.json({ ticket, expiresIn: Math.floor(TICKET_MS / 1000) });
+    }
+
+    if (request.headers.get("Upgrade") !== "websocket") {
+      return Response.json({ err: "WebSocket obrigatório" }, { status: 426 });
+    }
+
+    const ticket = url.searchParams.get("ticket") || "";
+    if (!/^[0-9a-f]{64}$/i.test(ticket)) return Response.json({ err: "Bilhete inválido" }, { status: 401 });
+    const key = "ticket:" + ticket.toLowerCase();
+    const stored = await this.ctx.storage.transaction(async (tx) => {
+      const value = await tx.get<StoredTicket>(key);
+      if (value) await tx.delete(key);
+      return value;
+    });
+    if (!stored || typeof stored !== "object" || stored.expiresAt < Date.now() || !validAccountName(stored.accountName)) {
+      return Response.json({ err: "Bilhete expirado" }, { status: 401 });
+    }
+
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair);
+    server.serializeAttachment({ accountKey: stored.accountKey, accountName: stored.accountName } satisfies Attachment);
     this.ctx.acceptWebSocket(server);
     return new Response(null, { status: 101, webSocket: client });
   }
@@ -50,13 +107,18 @@ export class GameRoom extends DurableObject<Env> {
     }
 
     if (data.type === "join") {
+      if (!attachment.accountKey || !attachment.accountName) {
+        ws.send(json({ type: "error", error: "Ligação não autenticada" }));
+        return;
+      }
+      this.replaceExistingAccountConnection(ws, attachment.accountKey);
       const playerId = crypto.randomUUID();
-      const player = this.engine.addPlayer(playerId, String(data.name || ""), now);
+      const player = this.engine.addPlayer(playerId, attachment.accountName, now);
       if ("error" in player) {
         ws.send(json({ type: "error", error: player.error }));
         return;
       }
-      ws.serializeAttachment({ playerId } satisfies Attachment);
+      ws.serializeAttachment({ ...attachment, playerId } satisfies Attachment);
       ws.send(json({ type: "welcome", player, snapshot: this.engine.snapshot(now) }));
       this.broadcast({ type: "join", player });
       await this.persist();
@@ -125,6 +187,27 @@ export class GameRoom extends DurableObject<Env> {
       this.broadcast({ type: "leave", id: attachment.playerId });
       await this.persist();
     }
+  }
+
+  private replaceExistingAccountConnection(current: WebSocket, accountKey: string) {
+    for (const socket of this.ctx.getWebSockets()) {
+      if (socket === current) continue;
+      const other = (socket.deserializeAttachment() || {}) as Attachment;
+      if (other.accountKey === accountKey) {
+        if (other.playerId) {
+          this.engine.removePlayer(other.playerId);
+          this.broadcast({ type: "leave", id: other.playerId });
+        }
+        socket.close(4000, "Sessão substituída");
+      }
+    }
+  }
+
+  private async cleanTickets() {
+    const now = Date.now();
+    const tickets = await this.ctx.storage.list<StoredTicket>({ prefix: "ticket:" });
+    const expired = [...tickets.entries()].filter(([, value]) => !value || value.expiresAt < now).map(([key]) => key);
+    if (expired.length) await this.ctx.storage.delete(expired);
   }
 
   private broadcast(data: unknown) {

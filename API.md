@@ -129,18 +129,19 @@ bown:["caveira","leao"], stats:{kills:74, deaths:21, hs:49, wins:8, matches:8}}}
 
 ## Servidor autoritativo experimental (`server/`)
 
-A Fase 1 introduz um WebSocket autoritativo separado das Pages Functions. Ainda não é usado pelo cliente em produção.
+As Fases 1–2 introduzem um WebSocket autoritativo separado das Pages Functions. Ainda não é usado pelo cliente em produção.
 
 | Ligação | Significado |
 | --- | --- |
 | `GET /health` | `200 {"ok":true}` |
-| `GET /room/ABCD/websocket` | upgrade WebSocket para a sala `ABCD`; código com 4 letras/dígitos |
+| `POST /room/ABCD/ticket` | com `Authorization: Bearer <token>`; devolve `{ticket,expiresIn}` de uso único, válido por 60 s |
+| `GET /room/ABCD/websocket?ticket=…` | upgrade WebSocket para a sala `ABCD`; o bilhete é consumido na ligação |
 
 Mensagens JSON do cliente:
 
 | Tipo | Campos | Efeito |
 | --- | --- | --- |
-| `join` | `{type:"join",name}` | entra na sala; o servidor escolhe equipa/spawn |
+| `join` | `{type:"join"}` | entra na sala; o servidor escolhe equipa/spawn e usa sempre o nome da conta autenticada |
 | `input` | `{type:"input",mx,my,a}` | input de movimento e ângulo; o servidor integra posição com velocidade máxima e colisão |
 | `shoot` | `{type:"shoot",a}` | tenta disparar na direção `a`; servidor valida cooldown, munição, alcance e linha de vista |
 | `reload` | `{type:"reload"}` | inicia recarga de 2 s se fizer sentido |
@@ -148,7 +149,7 @@ Mensagens JSON do cliente:
 
 Mensagens do servidor: `welcome`, `join`, `leave`, `snapshot`, `events`, `pong` e `error`. `events` pode conter `shot`, `hit`, `kill`, `round` e `match`.
 
-Limites deliberados desta fase: sem autenticação, sem economia/ranking, sem bomba, sem bots e sem relógio completo da ronda. Estas partes têm de entrar antes de qualquer migração real do cliente.
+A autenticação lê `t:<token>` e `u:<nome>` no mesmo KV `DB` das contas. O Worker não escreve nesse KV nesta fase. O bilhete curto evita colocar o token de sessão no URL do WebSocket e impede que o cliente forje o nome. Limites deliberados desta fase: sem economia/ranking, sem bomba, sem bots e sem relógio completo da ronda. Estas partes têm de entrar antes de qualquer migração real do cliente.
 
 ## Pontos ainda por confirmar antes de publicar
 
