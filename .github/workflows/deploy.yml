@@ -1,11 +1,9 @@
 name: Publicar no Cloudflare Pages
 
-# CUIDADO: o /api/* deste projecto são Pages Functions que vivem DENTRO de cada
-# deployment. Como o código delas não existe neste repositório, um deploy daqui
-# substitui o deployment inteiro e deixa /api/* a devolver o HTML do SPA
-# (aconteceu em 2026-12-01, revertido com `deployments/<id>/rollback`).
-# O passo de guarda abaixo aborta nesse caso. Só remover depois de reconstruir
-# o backend em `functions/` ou `_worker.js`.
+# O /api/* deste projecto são Pages Functions versionadas em functions/api/ e
+# publicadas juntamente com o restante site. O passo de guarda abaixo evita
+# repetir o incidente de 2026-12-01, em que um deploy sem backend substituiu
+# /api/* pelo HTML do SPA.
 on:
   push:
     branches: [main]
