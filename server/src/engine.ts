@@ -55,6 +55,7 @@ export type EngineEvent =
   | { type: "pickup"; id: string }
   | { type: "explode"; x: number; y: number }
   | { type: "start"; round: number }
+  | { type: "roundStart"; round: number }
   | { type: "round"; winner: Team; round: number; score: Record<Team, number>; reason: "elimination" | "timeout" | "bomb" | "defuse" }
   | { type: "match"; winner: Team; score: Record<Team, number> };
 
@@ -407,6 +408,7 @@ export class RoomEngine {
       } else {
         this.round++;
         this.resetRound(now);
+        events.push({ type: "roundStart", round: this.round });
       }
     }
     return events;

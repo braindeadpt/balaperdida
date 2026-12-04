@@ -126,10 +126,7 @@ export class GameRoom extends DurableObject<Env> {
     }
 
     const preTickEvents = this.engine.tick(now);
-    if (preTickEvents.length) {
-      this.broadcast({ type: "events", events: preTickEvents });
-      await this.persist();
-    }
+    await this.publishEvents(preTickEvents, now);
 
     if (data.type === "join") {
       if (!attachment.accountKey || !attachment.accountName) {
@@ -168,11 +165,7 @@ export class GameRoom extends DurableObject<Env> {
     if (data.type === "start") {
       const events = this.engine.start(attachment.playerId, now);
       changed = events.length > 0;
-      if (events.length) {
-        this.broadcast({ type: "events", events });
-        await this.scheduleAlarm(now);
-        await this.persist();
-      }
+      await this.publishEvents(events, now);
     } else if (data.type === "input") {
       changed = this.engine.input(attachment.playerId, data.mx, data.my, data.a, now);
     } else if (data.type === "reload") {
@@ -180,32 +173,21 @@ export class GameRoom extends DurableObject<Env> {
     } else if (data.type === "shoot") {
       const events = this.engine.shoot(attachment.playerId, data.a, now);
       changed = events.length > 0;
-      if (events.length) {
-        this.broadcast({ type: "events", events });
-        if (events.some((e) => e.type === "round")) await this.ctx.storage.setAlarm(this.engine.roundEndsAt);
-        await this.persist();
-      }
+      await this.publishEvents(events, now);
     } else if (data.type === "use") {
       if (data.phase === "start") changed = this.engine.useStart(attachment.playerId, data.action, now);
       else if (data.phase === "cancel") changed = this.engine.useCancel(attachment.playerId, data.action);
       else if (data.phase === "end") {
         const events = this.engine.useEnd(attachment.playerId, data.action, now);
         changed = events.length > 0;
-        if (events.length) {
-          this.broadcast({ type: "events", events });
-          await this.persist();
-        }
+        await this.publishEvents(events, now);
       }
     } else if (data.type === "ping") {
       ws.send(json({ type: "pong", t: now }));
     }
 
     const tickEvents = this.engine.tick(now);
-    if (tickEvents.length) {
-      this.broadcast({ type: "events", events: tickEvents });
-      if (tickEvents.some((e) => e.type === "round")) await this.ctx.storage.setAlarm(this.engine.roundEndsAt);
-      await this.persist();
-    }
+    await this.publishEvents(tickEvents, now);
     if (changed && now - this.lastSnapshotAt >= 100) {
       this.lastSnapshotAt = now;
       this.broadcast({ type: "snapshot", snapshot: this.engine.snapshot(now) });
@@ -213,14 +195,7 @@ export class GameRoom extends DurableObject<Env> {
   }
 
   async webSocketClose(ws: WebSocket, code: number, reason: string, _wasClean: boolean): Promise<void> {
-    const attachment = (ws.deserializeAttachment() || {}) as Attachment;
-    if (attachment.playerId) {
-      this.rates.delete(ws);
-      const events = this.engine.removePlayer(attachment.playerId, Date.now());
-      this.broadcast({ type: "leave", id: attachment.playerId });
-      if (events.length) this.broadcast({ type: "events", events });
-      await this.persist();
-    }
+    await this.removeAttachedPlayer(ws, Date.now());
     if (code >= 1000 && code < 5000 && ![1004, 1005, 1006, 1015].includes(code)) ws.close(code, reason);
     else ws.close();
   }
@@ -228,25 +203,49 @@ export class GameRoom extends DurableObject<Env> {
   async alarm(): Promise<void> {
     const now = Date.now();
     const events = this.engine.tick(now);
-    if (events.length) this.broadcast({ type: "events", events });
-    this.broadcast({ type: "snapshot", snapshot: this.engine.snapshot(now) });
-    await this.persist();
+    await this.publishEvents(events, now);
+    if (events.some((event) => event.type === "roundStart")) {
+      this.broadcast({ type: "snapshot", snapshot: this.engine.snapshot(now) });
+    }
     await this.scheduleAlarm(now);
   }
 
   private async scheduleAlarm(now: number) {
-    if (this.ctx.getWebSockets().length && (this.engine.phase === "play" || this.engine.phase === "end")) await this.ctx.storage.setAlarm(now + 1000);
+    if (!this.ctx.getWebSockets().length) return;
+    const deadline = this.nextDeadline();
+    if (deadline) await this.ctx.storage.setAlarm(Math.max(now + 10, deadline));
+  }
+
+  private nextDeadline(): number | null {
+    if (this.engine.phase === "end") return this.engine.roundEndsAt || null;
+    if (this.engine.phase !== "play") return null;
+    if (this.engine.bomb.state === "planted") return this.engine.bomb.fuseEndsAt;
+    return this.engine.roundDeadlineAt || null;
   }
 
   async webSocketError(ws: WebSocket, _error: unknown): Promise<void> {
+    await this.removeAttachedPlayer(ws, Date.now());
+  }
+
+  private async removeAttachedPlayer(ws: WebSocket, now: number) {
+    this.rates.delete(ws);
     const attachment = (ws.deserializeAttachment() || {}) as Attachment;
-    if (attachment.playerId) {
-      this.rates.delete(ws);
-      const events = this.engine.removePlayer(attachment.playerId, Date.now());
-      this.broadcast({ type: "leave", id: attachment.playerId });
-      if (events.length) this.broadcast({ type: "events", events });
-      await this.persist();
-    }
+    if (!attachment.playerId) return;
+    const playerId = attachment.playerId;
+    const clean: Attachment = { ...attachment };
+    delete clean.playerId;
+    ws.serializeAttachment(clean);
+    const events = this.engine.removePlayer(playerId, now);
+    this.broadcast({ type: "leave", id: playerId });
+    await this.publishEvents(events, now);
+    if (!events.length) await this.persist();
+  }
+
+  private async publishEvents(events: ReturnType<RoomEngine["tick"]>, now: number) {
+    if (!events.length) return;
+    this.broadcast({ type: "events", events });
+    await this.scheduleAlarm(now);
+    await this.persist();
   }
 
   private replaceExistingAccountConnection(current: WebSocket, accountKey: string, now: number) {

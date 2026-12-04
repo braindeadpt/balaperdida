@@ -237,6 +237,17 @@ describe("bomba autoritativa", () => {
     expect(engine.bomb.carrierId).toBe(tr2.id);
   });
 
+  it("fim da ronda emite início explícito da ronda seguinte", () => {
+    const { engine } = bombPlayers();
+    engine.roundDeadlineAt = 2000;
+    engine.tick(2000);
+    expect(engine.phase).toBe("end");
+    const events = engine.tick(5000);
+    expect(events).toEqual([{ type: "roundStart", round: 2 }]);
+    expect(engine.phase).toBe("play");
+    expect(engine.round).toBe(2);
+  });
+
   it("tempo da ronda sem bomba plantada dá vitória aos CT", () => {
     const { engine } = bombPlayers();
     engine.roundDeadlineAt = 2000;
