@@ -959,6 +959,8 @@
       .x-set label { display: grid; grid-template-columns: 96px 1fr 44px; align-items: center; gap: 10px; font-size: 13px; }
       .x-set input[type="range"] { width: 100%; accent-color: #ffd23f; }
       .x-set output { text-align: right; font-size: 12px; color: rgba(255,255,255,.85); }
+      .x-set .x-set-check { display: flex; grid-template-columns: none; gap: 8px; align-items: center; }
+      .x-set .x-set-check input { width: 20px; height: 20px; accent-color: #ffd23f; }
     </style>
   </head>
   <body class="x-in-lobby">
@@ -1121,6 +1123,7 @@
             <h4>Definições</h4>
             <label>Sensibilidade<input id="setSens" type="range" min="50" max="200" step="5" value="100" /><output id="setSensV">100%</output></label>
             <label>Volume<input id="setVol" type="range" min="0" max="100" step="5" value="60" /><output id="setVolV">60%</output></label>
+            <label class="x-set-check"><input id="setFx" type="checkbox" /><span>Reduzir efeitos visuais</span></label>
           </div>
         </div>
         <div class="x-lb-scrim" id="lbHelpBg" aria-hidden="true"></div>
@@ -1571,12 +1574,13 @@
           mouse.x = p.x; mouse.y = p.y;
         });
         // ---- rato no desktop (mlk): rodar a vista ao nível do documento, com arrastar como alternativa ao pointer lock ----
-        var bpCfg = { sens: 1, vol: 60 };
+        var bpCfg = { sens: 1, vol: 60, fx: false };
         try {
           var bpCfgRaw = JSON.parse(localStorage.getItem("bpCfg") || "{}");
           if (bpCfgRaw && typeof bpCfgRaw === "object") {
             if (isFinite(Number(bpCfgRaw.sens))) bpCfg.sens = Math.max(0.5, Math.min(2, Number(bpCfgRaw.sens)));
             if (isFinite(Number(bpCfgRaw.vol))) bpCfg.vol = Math.max(0, Math.min(100, Number(bpCfgRaw.vol)));
+            bpCfg.fx = bpCfgRaw.fx === true;
           }
         } catch (e) {}
         function bpCfgSave() { try { localStorage.setItem("bpCfg", JSON.stringify(bpCfg)); } catch (e) {} }
@@ -1586,13 +1590,15 @@
           var si = document.getElementById("setSens"), vi = document.getElementById("setVol");
           if (si) { si.value = Math.round(bpCfg.sens * 100); document.getElementById("setSensV").textContent = si.value + "%"; }
           if (vi) { vi.value = Math.round(bpCfg.vol); document.getElementById("setVolV").textContent = vi.value + "%"; }
+          var fx = document.getElementById("setFx"); if (fx) fx.checked = bpCfg.fx;
+          document.body.classList.toggle("x-low-fx", bpCfg.fx);
         }
         var mlkSens = 0.0025 * bpCfg.sens, mlkHinted = false, mlkWasRun = false, mlkFine = matchMedia("(pointer: fine)").matches, mlkFireBlock = false;
-        ["setSens", "setVol"].forEach(function (id) {
+        ["setSens", "setVol", "setFx"].forEach(function (id) {
           var el = document.getElementById(id);
           if (!el) return;
           el.addEventListener("input", function () {
-            if (id === "setSens") bpCfg.sens = Number(el.value) / 100; else bpCfg.vol = Number(el.value);
+            if (id === "setSens") bpCfg.sens = Number(el.value) / 100; else if (id === "setVol") bpCfg.vol = Number(el.value); else bpCfg.fx = !!el.checked;
             bpCfgApply(); bpCfgSave();
           });
         });
@@ -1893,7 +1899,7 @@
           u.hp -= dmg;
           if (!u.player) { u.hitT = botNow(); if (by && by.team !== u.team) u.lastAttacker = by; }
           if (u.player) { hitT = 0.35; sfxHurt(); }
-          puffs.push({ x: u.x, y: u.y, t: 0.25 });
+          if (!bpCfg.fx) puffs.push({ x: u.x, y: u.y, t: 0.25 });
           if (u.hp <= 0) { u.hp = 0; if (u.alive && synIsHost()) synStatDeath(u, by); u.alive = false; }
         }
 
@@ -1916,6 +1922,7 @@
           } else if (u.stepT) u.stepT = Math.min(u.stepT, 0.3);
         }
         function spawnParts(x, y, z, n, kind, ang) {
+          if (bpCfg.fx) { if (kind === "dust") return; n = Math.max(2, Math.ceil(n * 0.3)); }
           for (var i = 0; i < n; i++) {
             var a = ang + (Math.random() - .5) * 2.4, s = (kind === "blood" ? 50 : 25) + Math.random() * (kind === "blood" ? 90 : 45);
             var l = (kind === "blood" ? 0.3 : 0.35) + Math.random() * 0.25;
@@ -4660,7 +4667,7 @@
             pg.setDrawRange(0, c); pg.attributes.position.needsUpdate = true; pg.attributes.color.needsUpdate = true;
             var by = cu === player ? Math.sin(bob * 2) * 0.03 : 0;
             camera.position.set(cu.x * K, EYE + by, cu.y * K);
-            camera.rotation.set(cu === player ? recoilKick : 0, -camAng(cu) - Math.PI / 2, cu === player ? Math.sin(bob) * 0.004 : 0);
+            camera.rotation.set(cu === player ? recoilKick : 0, -camAng(cu) - Math.PI / 2, cu === player && !bpCfg.fx ? Math.sin(bob) * 0.004 : 0);
             stepVM(cu);
             camera.layers.set(0);
             r.render(scene, camera);
@@ -5152,7 +5159,7 @@
             drawMap(mmR.w * dpr / W, mmR.x * dpr, mmR.y * dpr, true);
           } else drawMap(view.s, view.x, view.y, false);
           ctx.setTransform(1, 0, 0, 1, 0, 0);
-          if (hitT > 0) { ctx.fillStyle = "rgba(220,40,30," + (hitT * 0.6) + ")"; ctx.fillRect(0, 0, cv.width, cv.height); }
+          if (hitT > 0) { ctx.fillStyle = "rgba(220,40,30," + (hitT * (bpCfg.fx ? 0.18 : 0.6)) + ")"; ctx.fillRect(0, 0, cv.width, cv.height); }
           bmbDrawFx();
           drawHitMark(dpr);
           drawHsText(dpr);
