@@ -141,16 +141,17 @@ Mensagens JSON do cliente:
 
 | Tipo | Campos | Efeito |
 | --- | --- | --- |
-| `join` | `{type:"join"}` | entra na sala; o servidor escolhe equipa/spawn e usa sempre o nome da conta autenticada |
+| `join` | `{type:"join"}` | entra no lobby; uma ligação só pode entrar uma vez; o servidor usa sempre o nome da conta autenticada |
+| `start` | `{type:"start"}` | o primeiro jogador/dono da sala inicia a partida quando há pelo menos um CT e um TR |
 | `input` | `{type:"input",mx,my,a}` | input de movimento e ângulo; o servidor integra posição com velocidade máxima e colisão |
 | `shoot` | `{type:"shoot",a}` | tenta disparar na direção `a`; servidor valida cooldown, munição, alcance e linha de vista |
 | `reload` | `{type:"reload"}` | inicia recarga de 2 s se fizer sentido |
 | `use` | `{type:"use",action:"plant"|"defuse",phase:"start"|"end"|"cancel"}` | inicia/cancela/conclui plantar (3 s) ou desarmar (5 s); servidor valida zona, distância, imobilidade, dano e tempo |
 | `ping` | `{type:"ping"}` | resposta `pong` |
 
-Mensagens do servidor: `welcome`, `join`, `leave`, `snapshot`, `events`, `pong` e `error`. `events` pode conter `shot`, `hit`, `kill`, `plant`, `defuse`, `drop`, `pickup`, `explode`, `round` e `match`. O snapshot inclui `roundDeadlineAt`, `roundEndsAt` e o estado público da bomba.
+Mensagens do servidor: `welcome`, `join`, `leave`, `snapshot`, `events`, `pong` e `error`. `events` pode conter `start`, `shot`, `hit`, `kill`, `plant`, `defuse`, `drop`, `pickup`, `explode`, `round` e `match`. Jogadores não entram depois da partida começar; se uma equipa inteira sair, a partida termina por desistência. O snapshot inclui `roundDeadlineAt`, `roundEndsAt` e o estado público da bomba.
 
-A autenticação lê `t:<token>` e `u:<nome>` no mesmo KV `DB` das contas. O Worker não escreve nesse KV nesta fase. O bilhete curto evita colocar o token de sessão no URL do WebSocket e impede que o cliente forje o nome. Limites deliberados desta fase: sem economia/ranking, sem bots, sem lobby/matchmaking real e sem cliente integrado. Ainda falta uma sincronização de movimento/estado mais rigorosa antes de qualquer migração real.
+A autenticação lê `t:<token>` e `u:<nome>` no mesmo KV `DB` das contas. O Worker não escreve nesse KV nesta fase. O bilhete curto evita colocar o token de sessão no URL do WebSocket e impede que o cliente forje o nome. Cada conta só pode ter um bilhete ativo por sala, cada sala aceita no máximo 30 bilhetes/minuto e um Durable Object global por conta limita emissões a 10 bilhetes/minuto mesmo distribuídas por várias salas. Limites deliberados desta fase: sem economia/ranking, sem bots, sem matchmaking real, sem espectadores e sem cliente integrado. Ainda falta uma sincronização de movimento/estado mais rigorosa antes de qualquer migração real.
 
 ## Pontos ainda por confirmar antes de publicar
 

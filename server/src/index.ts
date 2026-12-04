@@ -1,6 +1,7 @@
 import { GameRoom } from "./game-room";
+import { TicketLimiter } from "./ticket-limiter";
 
-export { GameRoom };
+export { GameRoom, TicketLimiter };
 
 type SessionAccount = {
   key: string;
@@ -56,6 +57,9 @@ export default {
           "x-player-name": encodeURIComponent(account.name),
         },
       });
+      const limiter = env.TICKET_LIMITER.getByName(account.key);
+      const allowed = await limiter.fetch(new Request(new URL("/consume", request.url), { method: "POST" }));
+      if (!allowed.ok) return jsonError("Demasiados bilhetes. Tenta novamente dentro de um minuto.", 429);
       const room = env.GAME_ROOM.getByName(ticketRoom);
       const response = await room.fetch(internal);
       const headers = new Headers(response.headers);

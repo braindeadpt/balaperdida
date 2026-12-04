@@ -54,10 +54,24 @@ export class GameRoom extends DurableObject<Env> {
         return Response.json({ err: "Conta inválida" }, { status: 401 });
       }
 
-      await this.cleanTickets();
+      const now = Date.now();
       const ticket = randomHex(32);
-      const stored: StoredTicket = { accountKey, accountName, expiresAt: Date.now() + TICKET_MS };
-      await this.ctx.storage.put("ticket:" + ticket, stored);
+      const issued = await this.ctx.storage.transaction(async (tx) => {
+        const tickets = await tx.list<StoredTicket>({ prefix: "ticket:" });
+        const expired = [...tickets.entries()].filter(([, value]) => !value || value.expiresAt < now).map(([key]) => key);
+        if (expired.length) await tx.delete(expired);
+        if ([...tickets.values()].some((value) => value?.accountKey === accountKey && value.expiresAt >= now)) {
+          return { error: "Já tens um bilhete ativo nesta sala", status: 429 };
+        }
+        const log = ((await tx.get<number[]>("ticketLog")) || []).filter((t) => now - t < 60_000);
+        if (log.length >= 30) return { error: "Demasiados bilhetes nesta sala", status: 429 };
+        log.push(now);
+        await tx.put("ticketLog", log);
+        const stored: StoredTicket = { accountKey, accountName, expiresAt: now + TICKET_MS };
+        await tx.put("ticket:" + ticket, stored);
+        return { error: "", status: 200 };
+      });
+      if (issued.error) return Response.json({ err: issued.error }, { status: issued.status });
       return Response.json({ ticket, expiresIn: Math.floor(TICKET_MS / 1000) });
     }
 
@@ -86,6 +100,10 @@ export class GameRoom extends DurableObject<Env> {
 
   async webSocketMessage(ws: WebSocket, message: string | ArrayBuffer): Promise<void> {
     if (typeof message !== "string") return;
+    if (message.length > 4096) {
+      ws.send(json({ type: "error", error: "Mensagem demasiado grande" }));
+      return;
+    }
     let data: Record<string, unknown>;
     try {
       data = JSON.parse(message) as Record<string, unknown>;
@@ -102,8 +120,15 @@ export class GameRoom extends DurableObject<Env> {
     rate.count++;
     this.rates.set(ws, rate);
     if (rate.count > 40) {
-      ws.send(json({ type: "error", error: "Demasiadas mensagens" }));
+      if (rate.count > 80) ws.close(1008, "Demasiadas mensagens");
+      else ws.send(json({ type: "error", error: "Demasiadas mensagens" }));
       return;
+    }
+
+    const preTickEvents = this.engine.tick(now);
+    if (preTickEvents.length) {
+      this.broadcast({ type: "events", events: preTickEvents });
+      await this.persist();
     }
 
     if (data.type === "join") {
@@ -111,7 +136,15 @@ export class GameRoom extends DurableObject<Env> {
         ws.send(json({ type: "error", error: "Ligação não autenticada" }));
         return;
       }
-      this.replaceExistingAccountConnection(ws, attachment.accountKey);
+      if (attachment.playerId) {
+        ws.send(json({ type: "error", error: "Já estás na sala" }));
+        return;
+      }
+      if (this.engine.phase === "play" || this.engine.phase === "end") {
+        ws.send(json({ type: "error", error: "A partida já começou" }));
+        return;
+      }
+      this.replaceExistingAccountConnection(ws, attachment.accountKey, now);
       const playerId = crypto.randomUUID();
       const player = this.engine.addPlayer(playerId, attachment.accountName, now);
       if ("error" in player) {
@@ -132,7 +165,15 @@ export class GameRoom extends DurableObject<Env> {
     }
 
     let changed = false;
-    if (data.type === "input") {
+    if (data.type === "start") {
+      const events = this.engine.start(attachment.playerId, now);
+      changed = events.length > 0;
+      if (events.length) {
+        this.broadcast({ type: "events", events });
+        await this.scheduleAlarm(now);
+        await this.persist();
+      }
+    } else if (data.type === "input") {
       changed = this.engine.input(attachment.playerId, data.mx, data.my, data.a, now);
     } else if (data.type === "reload") {
       changed = this.engine.reload(attachment.playerId, now);
@@ -175,8 +216,9 @@ export class GameRoom extends DurableObject<Env> {
     const attachment = (ws.deserializeAttachment() || {}) as Attachment;
     if (attachment.playerId) {
       this.rates.delete(ws);
-      this.engine.removePlayer(attachment.playerId);
+      const events = this.engine.removePlayer(attachment.playerId, Date.now());
       this.broadcast({ type: "leave", id: attachment.playerId });
+      if (events.length) this.broadcast({ type: "events", events });
       await this.persist();
     }
     if (code >= 1000 && code < 5000 && ![1004, 1005, 1006, 1015].includes(code)) ws.close(code, reason);
@@ -193,38 +235,33 @@ export class GameRoom extends DurableObject<Env> {
   }
 
   private async scheduleAlarm(now: number) {
-    if (this.ctx.getWebSockets().length) await this.ctx.storage.setAlarm(now + 1000);
+    if (this.ctx.getWebSockets().length && (this.engine.phase === "play" || this.engine.phase === "end")) await this.ctx.storage.setAlarm(now + 1000);
   }
 
   async webSocketError(ws: WebSocket, _error: unknown): Promise<void> {
     const attachment = (ws.deserializeAttachment() || {}) as Attachment;
     if (attachment.playerId) {
       this.rates.delete(ws);
-      this.engine.removePlayer(attachment.playerId);
+      const events = this.engine.removePlayer(attachment.playerId, Date.now());
       this.broadcast({ type: "leave", id: attachment.playerId });
+      if (events.length) this.broadcast({ type: "events", events });
       await this.persist();
     }
   }
 
-  private replaceExistingAccountConnection(current: WebSocket, accountKey: string) {
+  private replaceExistingAccountConnection(current: WebSocket, accountKey: string, now: number) {
     for (const socket of this.ctx.getWebSockets()) {
       if (socket === current) continue;
       const other = (socket.deserializeAttachment() || {}) as Attachment;
       if (other.accountKey === accountKey) {
         if (other.playerId) {
-          this.engine.removePlayer(other.playerId);
+          const events = this.engine.removePlayer(other.playerId, now);
           this.broadcast({ type: "leave", id: other.playerId });
+          if (events.length) this.broadcast({ type: "events", events });
         }
         socket.close(4000, "Sessão substituída");
       }
     }
-  }
-
-  private async cleanTickets() {
-    const now = Date.now();
-    const tickets = await this.ctx.storage.list<StoredTicket>({ prefix: "ticket:" });
-    const expired = [...tickets.entries()].filter(([, value]) => !value || value.expiresAt < now).map(([key]) => key);
-    if (expired.length) await this.ctx.storage.delete(expired);
   }
 
   private broadcast(data: unknown) {

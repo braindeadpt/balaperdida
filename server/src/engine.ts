@@ -54,6 +54,7 @@ export type EngineEvent =
   | { type: "drop"; id: string; x: number; y: number }
   | { type: "pickup"; id: string }
   | { type: "explode"; x: number; y: number }
+  | { type: "start"; round: number }
   | { type: "round"; winner: Team; round: number; score: Record<Team, number>; reason: "elimination" | "timeout" | "bomb" | "defuse" }
   | { type: "match"; winner: Team; score: Record<Team, number> };
 
@@ -160,7 +161,8 @@ export class RoomEngine {
   players = new Map<string, Player>();
   round = 1;
   score: Record<Team, number> = { ct: 0, tr: 0 };
-  phase: "play" | "end" | "over" = "play";
+  phase: "lobby" | "play" | "end" | "over" = "lobby";
+  ownerId: string | null = null;
   roundEndsAt = 0;
   roundDeadlineAt = 0;
   bomb: BombPublic = {
@@ -178,7 +180,8 @@ export class RoomEngine {
     const data = raw as {
       round?: number;
       score?: Partial<Record<Team, number>>;
-      phase?: "play" | "end" | "over";
+      phase?: "lobby" | "play" | "end" | "over";
+      ownerId?: string | null;
       roundEndsAt?: number;
       roundDeadlineAt?: number;
       bomb?: BombPublic;
@@ -187,7 +190,8 @@ export class RoomEngine {
     engine.round = Math.max(1, data.round || 1);
     engine.score.ct = Math.max(0, data.score?.ct || 0);
     engine.score.tr = Math.max(0, data.score?.tr || 0);
-    engine.phase = data.phase === "end" || data.phase === "over" ? data.phase : "play";
+    engine.phase = data.phase === "play" || data.phase === "end" || data.phase === "over" ? data.phase : "lobby";
+    engine.ownerId = typeof data.ownerId === "string" ? data.ownerId : null;
     engine.roundEndsAt = finite(data.roundEndsAt) ? data.roundEndsAt : 0;
     engine.roundDeadlineAt = finite(data.roundDeadlineAt) ? data.roundDeadlineAt : 0;
     if (data.bomb && typeof data.bomb === "object") engine.bomb = { ...engine.bomb, ...data.bomb };
@@ -202,6 +206,7 @@ export class RoomEngine {
       round: this.round,
       score: this.score,
       phase: this.phase,
+      ownerId: this.ownerId,
       roundEndsAt: this.roundEndsAt,
       roundDeadlineAt: this.roundDeadlineAt,
       bomb: this.bomb,
@@ -212,38 +217,71 @@ export class RoomEngine {
   addPlayer(id: string, name: string, now: number): PlayerPublic | { error: string } {
     if (this.players.has(id)) return this.publicPlayer(this.players.get(id)!);
     if (this.players.size >= 10) return { error: "Sala cheia" };
-    if (!this.players.size && !this.roundDeadlineAt) this.roundDeadlineAt = now + ROUND_MS;
+    if (this.phase === "play" || this.phase === "end") return { error: "A partida já começou" };
     const ct = [...this.players.values()].filter((p) => p.team === "ct").length;
     const tr = this.players.size - ct;
     const team: Team = ct <= tr ? "ct" : "tr";
     const slot = (team === "ct" ? ct : tr) % 5;
     const sp = spawnFor(team, slot);
     const cleanName = String(name || "Jogador").replace(/[\u0000-\u001f]/g, "").trim().slice(0, 14) || "Jogador";
-    const bombCarrier = team === "tr" && this.bomb.state === "carried" && !this.bomb.carrierId;
     const p: Player = {
       id, name: cleanName, team, x: sp.x, y: sp.y, a: sp.a,
-      hp: 100, ammo: 30, reload: false, alive: true, kills: 0, deaths: 0, bombCarrier,
+      hp: 100, ammo: 30, reload: false, alive: true, kills: 0, deaths: 0, bombCarrier: false,
       inputX: 0, inputY: 0, lastInputAt: now, nextShotAt: 0, reloadUntil: 0, action: null,
     };
     if (blocked(p.x, p.y)) return { error: "Spawn inválido" };
     this.players.set(id, p);
-    if (bombCarrier) {
-      this.bomb.carrierId = id;
-      this.bomb.x = p.x;
-      this.bomb.y = p.y;
-    }
+    if (!this.ownerId) this.ownerId = id;
     return this.publicPlayer(p);
   }
 
-  removePlayer(id: string) {
+  removePlayer(id: string, now: number): EngineEvent[] {
+    const events: EngineEvent[] = [];
     const p = this.players.get(id);
-    if (p && this.bomb.carrierId === id && this.bomb.state === "carried") {
-      this.bomb.state = "dropped";
-      this.bomb.carrierId = null;
-      this.bomb.x = p.x;
-      this.bomb.y = p.y;
+    if (!p) return events;
+    if (this.bomb.carrierId === id && this.bomb.state === "carried") {
+      this.dropBomb(p, events);
     }
     this.players.delete(id);
+    if (!this.players.size) {
+      this.ownerId = null;
+      this.phase = "lobby";
+      this.round = 1;
+      this.score = { ct: 0, tr: 0 };
+      this.roundEndsAt = 0;
+      this.roundDeadlineAt = 0;
+      this.bomb = { state: "carried", site: "A", x: 0, y: 0, carrierId: null, fuseEndsAt: null };
+      return events;
+    }
+    if (this.ownerId === id) this.ownerId = this.players.keys().next().value || null;
+    if (this.phase === "play") {
+      const counts = this.teamCounts();
+      const winner: Team | null = counts.ctPlayers === 0 && counts.trPlayers > 0 ? "tr"
+        : counts.trPlayers === 0 && counts.ctPlayers > 0 ? "ct"
+        : null;
+      if (winner) {
+        this.score[winner] = MAX_ROUND_WINS;
+        this.phase = "over";
+        this.roundEndsAt = 0;
+        events.push({ type: "round", winner, round: this.round, score: { ...this.score }, reason: "elimination" });
+        events.push({ type: "match", winner, score: { ...this.score } });
+        return events;
+      }
+      const end = this.checkRoundEnd(now);
+      if (end) events.push(end);
+    }
+    return events;
+  }
+
+  start(id: string, now: number): EngineEvent[] {
+    if (this.ownerId !== id || (this.phase !== "lobby" && this.phase !== "over")) return [];
+    const counts = this.teamCounts();
+    if (!counts.ctPlayers || !counts.trPlayers) return [];
+    this.round = 1;
+    this.score = { ct: 0, tr: 0 };
+    for (const p of this.players.values()) { p.kills = 0; p.deaths = 0; }
+    this.resetRound(now);
+    return [{ type: "start", round: 1 }];
   }
 
   input(id: string, mx: unknown, my: unknown, angle: unknown, now: number): boolean {
@@ -375,10 +413,10 @@ export class RoomEngine {
   }
 
   snapshot(now: number) {
-    this.tick(now);
     return {
       round: this.round,
       phase: this.phase,
+      ownerId: this.ownerId,
       score: { ...this.score },
       roundDeadlineAt: this.roundDeadlineAt,
       roundEndsAt: this.roundEndsAt,
@@ -500,11 +538,15 @@ export class RoomEngine {
 
   private checkRoundEnd(now: number): EngineEvent | null {
     const counts = this.teamCounts();
-    if (!counts.ctPlayers || !counts.trPlayers) return null;
+    if (!counts.ctPlayers && !counts.trPlayers) return null;
     if (this.bomb.state === "planted") {
-      if (counts.ctAlive === 0) return this.endRound("tr", now, "elimination");
+      if (counts.ctPlayers > 0 && counts.ctAlive === 0) return this.endRound("tr", now, "elimination");
+      if (counts.ctPlayers === 0 && counts.trPlayers > 0) return this.endRound("tr", now, "elimination");
       return null;
     }
+    if (counts.ctPlayers === 0 && counts.trPlayers > 0) return this.endRound("tr", now, "elimination");
+    if (counts.trPlayers === 0 && counts.ctPlayers > 0) return this.endRound("ct", now, "elimination");
+    if (!counts.ctPlayers || !counts.trPlayers) return null;
     if (counts.trAlive === 0) return this.endRound("ct", now, "elimination");
     if (counts.ctAlive === 0) return this.endRound("tr", now, "elimination");
     return null;
