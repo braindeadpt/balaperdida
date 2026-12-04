@@ -87,6 +87,7 @@ def main():
         stderr=subprocess.DEVNULL,
     )
     profile = tempfile.mkdtemp(prefix="bp-chrome-")
+    debug_port = free_port()
     chrome = subprocess.Popen(
         [
             chrome_path(),
@@ -94,7 +95,7 @@ def main():
             "--no-sandbox",
             "--disable-gpu",
             "--disable-dev-shm-usage",
-            "--remote-debugging-port=0",
+            f"--remote-debugging-port={debug_port}",
             "--window-size=1280,720",
             f"--user-data-dir={profile}",
             "about:blank",
@@ -104,9 +105,15 @@ def main():
     )
     cdp = None
     try:
-        port_file = Path(profile) / "DevToolsActivePort"
+        base = f"http://127.0.0.1:{debug_port}"
+        def cdp_up():
+            try:
+                urllib.request.urlopen(base + "/json/version", timeout=0.5).read(20)
+                return True
+            except Exception:
+                return False
         try:
-            wait_for(lambda: port_file.exists() and port_file.read_text().strip(), 8, what="porta CDP do Chrome")
+            wait_for(cdp_up, 10, what="porta CDP do Chrome")
         except Exception:
             err = b""
             try:
@@ -115,8 +122,6 @@ def main():
             except Exception:
                 pass
             raise RuntimeError("Chrome não arrancou. " + err.decode("utf-8", "replace")[-1200:])
-        debug_port = int(port_file.read_text().splitlines()[0])
-        base = f"http://127.0.0.1:{debug_port}"
         wait_for(lambda: server.poll() is None, 2, what="servidor estático")
         urllib.request.urlopen(f"http://127.0.0.1:{PORT}/index.html", timeout=3).read(100)
 
