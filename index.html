@@ -159,6 +159,9 @@
       @media (pointer: coarse) and (max-height: 500px) {
         .x-kf { left: max(12px, env(safe-area-inset-left)); right: auto;
           top: calc(max(10px, env(safe-area-inset-top)) + 64px); align-items: flex-start; }
+        /* a faixa livre entre o minimapa e o anel do joystick leva 3 linhas: a
+           4.ª caía sobre a orla do joystick, por isso só ficam as 3 mais recentes */
+        .x-kf__row:nth-last-child(n+4) { display: none; }
       }
       .x-kf__row { display: flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: var(--r-pill); background: rgba(18,20,24,.78);
         border: 1px solid rgba(255,255,255,.12); font: var(--type-small); font-family: var(--sans); color: #f2f4f7; white-space: nowrap;
