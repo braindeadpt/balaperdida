@@ -152,6 +152,17 @@
       .x-kf { position: fixed; right: max(12px, env(safe-area-inset-right)); top: calc(max(10px, env(safe-area-inset-top)) + 80px);
         display: flex; flex-direction: column; align-items: flex-end; gap: 4px; pointer-events: none; max-width: min(300px, 46vw); }
       @media (pointer: coarse) { .x-kf { top: calc(max(10px, env(safe-area-inset-top)) + 56px); } }
+      /* 7A: em paisagem baixa o feed (até 4 linhas, uma a cada 32 px) descia até
+         y=194 e passava por cima do DESARMAR e do Recarregar, que estão na mesma
+         coluna. Passa para a esquerda, no espaço livre entre o minimapa e o
+         joystick, e o polegar direito fica só com os botões. */
+      @media (pointer: coarse) and (max-height: 500px) {
+        .x-kf { left: max(12px, env(safe-area-inset-left)); right: auto;
+          top: calc(max(10px, env(safe-area-inset-top)) + 64px); align-items: flex-start; }
+        /* a faixa livre entre o minimapa e o anel do joystick leva 3 linhas: a
+           4.ª caía sobre a orla do joystick, por isso só ficam as 3 mais recentes */
+        .x-kf__row:nth-last-child(n+4) { display: none; }
+      }
       .x-kf__row { display: flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: var(--r-pill); background: rgba(18,20,24,.78);
         border: 1px solid rgba(255,255,255,.12); font: var(--type-small); font-family: var(--sans); color: #f2f4f7; white-space: nowrap;
         animation: x-kf-fade 5s linear forwards; }
@@ -659,7 +670,9 @@
       .x-bmb-prompt b { color: #ffb340; font-weight: var(--weight-bold); }
       .x-bmb-bar { display: block; height: 6px; margin-top: 6px; border-radius: var(--r-pill); background: rgba(255,255,255,.18); overflow: hidden; }
       .x-bmb-bar i { display: block; height: 100%; width: 0; background: #ff9f0a; }
-      .x-bmb-btn { position: fixed; right: calc(max(14px, env(safe-area-inset-right)) + 64px); bottom: calc(max(14px, env(safe-area-inset-bottom)) + 140px);
+      /* o DESARMAR encostava 10 px ao Recarregar; sobe para deixar 8 px livres
+         entre o fundo do botão e o topo do círculo do Recarregar */
+      .x-bmb-btn { position: fixed; right: calc(max(14px, env(safe-area-inset-right)) + 64px); bottom: calc(max(14px, env(safe-area-inset-bottom)) + 158px);
         width: 64px; height: 64px; padding: 3px; border: 0; border-radius: 50%; display: none; z-index: 3; --bmb-p: 0;
         background: conic-gradient(#ff9f0a calc(var(--bmb-p) * 1turn), rgba(255,255,255,.28) 0);
         touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
