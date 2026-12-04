@@ -59,10 +59,10 @@ Isto publica o conteúdo estático e as Pages Functions versionadas em `function
 - WebSocket em `/room/ABCD/websocket?ticket=…`, sem expor o token de sessão no URL;
 - movimento validado contra o mapa e velocidade máxima;
 - tiros validados no servidor com cooldown, munição, recarga, linha de vista e alcance;
-- mortes, eliminação de equipa, rondas e reinício autoritativo;
+- mortes, eliminação de equipa, relógio de ronda, bomba, plantar/desarmar, explosão e reinício autoritativo;
 - estado crítico da sala persistido no armazenamento SQLite do Durable Object.
 
-Isto **ainda não é o jogo online completo**. A autenticação já usa as contas existentes no KV `DB` e impede nomes forjados, mas ficam de fora economia/ranking, bomba, bots, relógio completo da ronda e integração do cliente. Por isso o P2P atual continua intocado e o deploy Pages atual não muda.
+Isto **ainda não é o jogo online completo**. A autenticação já usa as contas existentes no KV `DB` e impede nomes forjados. A bomba e o relógio base já são autoritativos, mas ficam de fora economia/ranking, bots, lobby/matchmaking real, sincronização completa de movimento e integração do cliente. Por isso o P2P atual continua intocado e o deploy Pages atual não muda.
 
 Comandos locais:
 

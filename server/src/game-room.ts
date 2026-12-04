@@ -121,6 +121,7 @@ export class GameRoom extends DurableObject<Env> {
       ws.serializeAttachment({ ...attachment, playerId } satisfies Attachment);
       ws.send(json({ type: "welcome", player, snapshot: this.engine.snapshot(now) }));
       this.broadcast({ type: "join", player });
+      await this.scheduleAlarm(now);
       await this.persist();
       return;
     }
@@ -142,6 +143,17 @@ export class GameRoom extends DurableObject<Env> {
         this.broadcast({ type: "events", events });
         if (events.some((e) => e.type === "round")) await this.ctx.storage.setAlarm(this.engine.roundEndsAt);
         await this.persist();
+      }
+    } else if (data.type === "use") {
+      if (data.phase === "start") changed = this.engine.useStart(attachment.playerId, data.action, now);
+      else if (data.phase === "cancel") changed = this.engine.useCancel(attachment.playerId, data.action);
+      else if (data.phase === "end") {
+        const events = this.engine.useEnd(attachment.playerId, data.action, now);
+        changed = events.length > 0;
+        if (events.length) {
+          this.broadcast({ type: "events", events });
+          await this.persist();
+        }
       }
     } else if (data.type === "ping") {
       ws.send(json({ type: "pong", t: now }));
@@ -177,6 +189,11 @@ export class GameRoom extends DurableObject<Env> {
     if (events.length) this.broadcast({ type: "events", events });
     this.broadcast({ type: "snapshot", snapshot: this.engine.snapshot(now) });
     await this.persist();
+    await this.scheduleAlarm(now);
+  }
+
+  private async scheduleAlarm(now: number) {
+    if (this.ctx.getWebSockets().length) await this.ctx.storage.setAlarm(now + 1000);
   }
 
   async webSocketError(ws: WebSocket, _error: unknown): Promise<void> {

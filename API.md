@@ -145,11 +145,12 @@ Mensagens JSON do cliente:
 | `input` | `{type:"input",mx,my,a}` | input de movimento e ângulo; o servidor integra posição com velocidade máxima e colisão |
 | `shoot` | `{type:"shoot",a}` | tenta disparar na direção `a`; servidor valida cooldown, munição, alcance e linha de vista |
 | `reload` | `{type:"reload"}` | inicia recarga de 2 s se fizer sentido |
+| `use` | `{type:"use",action:"plant"|"defuse",phase:"start"|"end"|"cancel"}` | inicia/cancela/conclui plantar (3 s) ou desarmar (5 s); servidor valida zona, distância, imobilidade, dano e tempo |
 | `ping` | `{type:"ping"}` | resposta `pong` |
 
-Mensagens do servidor: `welcome`, `join`, `leave`, `snapshot`, `events`, `pong` e `error`. `events` pode conter `shot`, `hit`, `kill`, `round` e `match`.
+Mensagens do servidor: `welcome`, `join`, `leave`, `snapshot`, `events`, `pong` e `error`. `events` pode conter `shot`, `hit`, `kill`, `plant`, `defuse`, `drop`, `pickup`, `explode`, `round` e `match`. O snapshot inclui `roundDeadlineAt`, `roundEndsAt` e o estado público da bomba.
 
-A autenticação lê `t:<token>` e `u:<nome>` no mesmo KV `DB` das contas. O Worker não escreve nesse KV nesta fase. O bilhete curto evita colocar o token de sessão no URL do WebSocket e impede que o cliente forje o nome. Limites deliberados desta fase: sem economia/ranking, sem bomba, sem bots e sem relógio completo da ronda. Estas partes têm de entrar antes de qualquer migração real do cliente.
+A autenticação lê `t:<token>` e `u:<nome>` no mesmo KV `DB` das contas. O Worker não escreve nesse KV nesta fase. O bilhete curto evita colocar o token de sessão no URL do WebSocket e impede que o cliente forje o nome. Limites deliberados desta fase: sem economia/ranking, sem bots, sem lobby/matchmaking real e sem cliente integrado. Ainda falta uma sincronização de movimento/estado mais rigorosa antes de qualquer migração real.
 
 ## Pontos ainda por confirmar antes de publicar
 
