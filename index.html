@@ -3,19 +3,42 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <title>BALA PERDIDA</title>
-    <link rel="manifest" id="pwaManifest" />
+    <title>Bala Perdida — FPS 5v5 no browser</title>
+    <meta name="description" content="FPS tático 5v5 no browser: CT contra TR, modo bomba, bots, skins e multijogador por código de sala. Rondas rápidas, sem instalar." />
+    <meta name="color-scheme" content="dark" />
+    <link rel="canonical" href="https://balaperdida.pages.dev/" />
+    <!-- Partilha: cartão 1200x630 gerado por tools/make_share_assets.py -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Bala Perdida" />
+    <meta property="og:locale" content="pt_PT" />
+    <meta property="og:url" content="https://balaperdida.pages.dev/" />
+    <meta property="og:title" content="Bala Perdida — FPS 5v5 no browser" />
+    <meta property="og:description" content="FPS tático 5v5 no browser: CT contra TR, modo bomba, bots, skins e multijogador por código de sala. Rondas rápidas, sem instalar." />
+    <meta property="og:image" content="https://balaperdida.pages.dev/og.png" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Bala Perdida: logótipo sobre fundo roxo com uma mira amarela" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Bala Perdida — FPS 5v5 no browser" />
+    <meta name="twitter:description" content="FPS tático 5v5 no browser: CT contra TR, modo bomba, bots, skins e multijogador por código de sala. Rondas rápidas, sem instalar." />
+    <meta name="twitter:image" content="https://balaperdida.pages.dev/og.png" />
+    <meta name="twitter:image:alt" content="Bala Perdida: logótipo sobre fundo roxo com uma mira amarela" />
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="manifest" id="pwaManifest" href="/manifest.webmanifest" />
     <!-- TURN opcional (o que faz a ligação passar em 4G/5G). Sem isto, tenta /api/turn e, na falta, fica só STUN.
          Para usar TURN sem mexer no servidor, copia a linha seguinte e põe as tuas credenciais:
     <meta name="bp-turn" content='{"urls":"turn:turn.exemplo.com:3478","username":"user","credential":"pass"}' /> -->
-    <meta name="theme-color" content="#1b1f3b" />
+    <meta name="theme-color" content="#0d0f12" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="Bala Perdida" />
-    <link rel="apple-touch-icon" id="pwaTouchIcon" />
+    <link rel="apple-touch-icon" id="pwaTouchIcon" href="/icon-192.png" sizes="192x192" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" />
     <link
       rel="stylesheet"
       href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400&display=swap"
@@ -42,6 +65,10 @@
         --dur-quick: .16s;
       }
       html, body { margin: 0; padding: 0; height: 100%; height: 100dvh; overflow: hidden; overscroll-behavior: none; touch-action: manipulation; background: #0d0f12; font-family: var(--sans); }
+      /* aviso para quem chega sem JavaScript (o jogo não arranca sem ele) */
+      .x-ns { position: fixed; inset: 0; z-index: 99; display: grid; place-content: center; gap: 8px; padding: 24px; text-align: center;
+        background: radial-gradient(circle at 50% 0%, #2a1673, #0d0f12 70%); color: #f2f4f7; font: var(--type-body); }
+      .x-ns b { font: var(--type-heading); color: #ffd23f; }
       body.x-in-lobby { touch-action: auto; }
       body.x-in-lobby canvas { touch-action: auto; }
       button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, [tabindex]:focus-visible {
@@ -841,6 +868,7 @@
     </style>
   </head>
   <body class="x-in-lobby">
+    <noscript><div class="x-ns"><b>Este jogo precisa de JavaScript</b><span>Ativa o JavaScript no browser e recarrega a página.</span></div></noscript>
     <div class="x-wrap">
       <canvas id="gl"></canvas>
       <canvas id="game"></canvas>
@@ -878,7 +906,7 @@
         </div>
       </div>
       <div class="x-lobby" id="lobby">
-        <div class="x-lb-drag" id="lbDrag" aria-label="Arrasta para rodar o soldado"></div>
+        <div class="x-lb-drag" id="lbDrag" role="img" aria-label="Soldado 3D do lobby: arrasta para o rodar"></div>
         <header class="x-lb-top">
           <div class="x-lb-logo">BALA <span>PERDIDA</span></div>
           <nav class="x-lb-tabs">
@@ -6077,7 +6105,7 @@
     <img id="pwaIco512" src="icon-512.png" alt="" hidden />
     <script type="application/json" id="pwaManifestData">
       {"name":"Bala Perdida","short_name":"Bala Perdida","start_url":"./","scope":"./","display":"fullscreen","orientation":"landscape",
-       "background_color":"#1b1f3b","theme_color":"#1b1f3b",
+       "background_color":"#1b1f3b","theme_color":"#0d0f12",
        "icons":[{"src":"pwaIco192","sizes":"192x192","type":"image/png","purpose":"any maskable"},{"src":"pwaIco512","sizes":"512x512","type":"image/png","purpose":"any maskable"}]}
     </script>
     <script>
