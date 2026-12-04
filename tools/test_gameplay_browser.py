@@ -95,6 +95,9 @@ def main():
             "--no-sandbox",
             "--disable-gpu",
             "--disable-dev-shm-usage",
+            "--disable-background-timer-throttling",
+            "--disable-backgrounding-occluded-windows",
+            "--disable-renderer-backgrounding",
             f"--remote-debugging-port={debug_port}",
             "--window-size=1280,720",
             f"--user-data-dir={profile}",
@@ -127,6 +130,10 @@ def main():
 
         url = urllib.parse.quote(f"http://127.0.0.1:{PORT}/?bpTest=1", safe="")
         target = requests.put(f"{base}/json/new?{url}", timeout=5).json()
+        try:
+            requests.get(f"{base}/json/activate/{target['id']}", timeout=2)
+        except Exception:
+            pass
         cdp = Cdp(target["webSocketDebuggerUrl"])
         cdp.cmd("Runtime.enable")
         cdp.cmd("Page.enable")
