@@ -1,4 +1,4 @@
-import { json, notFound, preflight, nameKey, randHex, hashPass, normalizeProfile, NAME_RE, newToken, putTop, readBody } from "./_lib.js";
+import { json, notFound, preflight, nameKey, randHex, hashPass, normalizeProfile, NAME_RE, newToken, putTop, readBody, rateLimit, tooMany } from "./_lib.js";
 
 // POST /api/register {name, pass, profile} -> {name, profile, token}
 export async function onRequest({ request, env }) {
@@ -7,6 +7,9 @@ export async function onRequest({ request, env }) {
   const body = await readBody(request);
   const name = typeof body.name === "string" ? body.name.trim() : "";
   const pass = typeof body.pass === "string" ? body.pass : "";
+
+  const rl = await rateLimit(env, "register-ip", request, "all", 5, 3600);
+  if (!rl.ok) return tooMany(rl.retryAfter);
 
   if (!NAME_RE.test(name)) return json({ err: "Nome com 3 a 14 letras ou números" }, 400);
   if (pass.length < 4 || pass.length > 64) return json({ err: "Palavra-passe com pelo menos 4 caracteres" }, 400);

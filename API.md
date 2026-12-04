@@ -20,7 +20,8 @@ descartável (`zz_teste_pass`), já apagada, para confirmar formatos e o hash.
 
 | Método | Caminho | Pedido | Sucesso | Erros |
 | --- | --- | --- | --- | --- |
-| POST | `/api/register` | `{name, pass, profile}` | `200 {name, profile, token}` | `400` nome/pass inválidos · `409 {"err":"Esse nome já existe"}` || POST | `/api/login` | `{name, pass}` | `200 {name, profile, token}` | `401 {"err":"Nome ou palavra-passe errados"}` |
+| POST | `/api/register` | `{name, pass, profile}` | `200 {name, profile, token}` | `400` nome/pass inválidos · `409 {"err":"Esse nome já existe"}` · `429` mais de 5 tentativas/IP por hora |
+| POST | `/api/login` | `{name, pass}` | `200 {name, profile, token}` | `401 {"err":"Nome ou palavra-passe errados"}` · `429` mais de 10 tentativas/IP+nome ou 30/IP em 10 min |
 
 **O `login` não cria contas.** Nome inexistente → `401 {"err":"Nome ou palavra-passe errados"}`
 (reproduzido com um nome que nunca existiu). Houve um `200` anómalo durante os
@@ -131,5 +132,5 @@ bown:["caveira","leao"], stats:{kills:74, deaths:21, hs:49, wins:8, matches:8}}}
    Nota: o `PUT` aceitou `lvl: 9999` e moedas até 1e8, portanto a economia não é
    validada de forma séria — qualquer cliente pode forjar nível e ranking.
 2. Se `own`/`eq`/`banner` inválidos quebram a interface (armazenam-se como vêm).
-3. Sem rate limiting. CORS/`OPTIONS` existem para desenvolvimento local; `/api/turn` já restringe origens, mas o abuso por clientes não-browser e a quota do relay continuam a precisar de rate limiting/Turnstile.
+3. Login/register já têm rate limiting simples por IP em KV, mas não é transacional e o KV é eventualmente consistente; Turnstile e limitação mais rigorosa do TURN continuam recomendados.
 4. Limite do ranking: o servidor devolve todos; o cliente mostra 20.

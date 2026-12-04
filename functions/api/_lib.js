@@ -28,6 +28,47 @@ export function preflight() {
   return new Response(null, { status: 204, headers: CORS_HEADERS });
 }
 
+export function tooMany(retryAfter) {
+  return new Response(JSON.stringify({ err: "Demasiadas tentativas. Tenta novamente dentro de alguns minutos." }), {
+    status: 429,
+    headers: {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
+      "retry-after": String(Math.max(1, retryAfter | 0)),
+      ...CORS_HEADERS,
+    },
+  });
+}
+
+function clientIp(request) {
+  const cf = request.headers.get("cf-connecting-ip");
+  if (cf && cf.trim()) return cf.trim();
+  return String(request.headers.get("x-forwarded-for") || "").split(",")[0].trim() || "sem-ip";
+}
+
+// Rate limit simples em KV, por IP + ação + assunto. Não é transacional, mas
+// chega para travar brute force comum sem depender de serviços externos.
+export async function rateLimit(env, action, request, subject, limit, windowSec) {
+  const enc = new TextEncoder();
+  const ipHashBuf = await crypto.subtle.digest("SHA-256", enc.encode(clientIp(request)));
+  const ipHash = hex(ipHashBuf).slice(0, 24);
+  const subj = String(subject || "all").toLowerCase().slice(0, 60) || "all";
+  const key = "rl:" + action + ":" + ipHash + ":" + subj;
+  const now = Date.now(), windowMs = windowSec * 1000;
+  let rec = null;
+  try { rec = await env.DB.get(key, "json"); } catch (e) {}
+  if (!rec || typeof rec !== "object" || !rec.reset || rec.reset <= now) {
+    rec = { n: 1, reset: now + windowMs };
+    try { await env.DB.put(key, JSON.stringify(rec), { expirationTtl: Math.max(60, windowSec) }); } catch (e) {}
+    return { ok: true, retryAfter: 0 };
+  }
+  const retryAfter = Math.max(1, Math.ceil((rec.reset - now) / 1000));
+  if ((rec.n | 0) >= limit) return { ok: false, retryAfter };
+  rec.n = (rec.n | 0) + 1;
+  try { await env.DB.put(key, JSON.stringify(rec), { expirationTtl: Math.max(60, retryAfter + 30) }); } catch (e) {}
+  return { ok: true, retryAfter: 0 };
+}
+
 export function notFound() {
   return json({ err: "not found" }, 404);
 }
