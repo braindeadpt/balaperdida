@@ -2,7 +2,7 @@
 <html lang="pt">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>BALA PERDIDA</title>
     <link rel="manifest" id="pwaManifest" />
     <!-- TURN opcional (o que faz a ligação passar em 4G/5G). Sem isto, tenta /api/turn e, na falta, fica só STUN.
@@ -41,7 +41,12 @@
         --ease-out: cubic-bezier(.22, .61, .36, 1);
         --dur-quick: .16s;
       }
-      html, body { margin: 0; padding: 0; height: 100%; height: 100dvh; overflow: hidden; overscroll-behavior: none; touch-action: none; background: #0d0f12; font-family: var(--sans); }
+      html, body { margin: 0; padding: 0; height: 100%; height: 100dvh; overflow: hidden; overscroll-behavior: none; touch-action: manipulation; background: #0d0f12; font-family: var(--sans); }
+      body.x-in-lobby { touch-action: auto; }
+      body.x-in-lobby canvas { touch-action: auto; }
+      button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, [tabindex]:focus-visible {
+        outline: 3px solid #5ef0ff; outline-offset: 2px;
+      }
       .x-wrap { position: fixed; inset: 0; width: 100vw; height: 100dvh; }
       canvas { display: block; width: 100%; height: 100%; touch-action: none; }
       #gl, #game { position: absolute; inset: 0; }
@@ -1022,19 +1027,19 @@
         <div class="x-lb-scrim" id="pwaIosBg" aria-hidden="true"></div>
         <div class="x-lb-panel x-net-panel acc-box" id="accBox" role="dialog" aria-modal="true" aria-labelledby="accT">
           <h3 class="x-lb-sh" id="accT">Conta</h3>
-          <div class="acc-view" id="accOutV">
+          <form class="acc-view" id="accOutV" method="post" novalidate>
             <div class="acc-tabs" role="tablist">
               <button type="button" role="tab" id="accTabIn" class="is-on" aria-selected="true">Entrar</button>
               <button type="button" role="tab" id="accTabUp" aria-selected="false">Criar conta</button>
             </div>
-            <label class="x-net-name"><span>Nome</span><input class="x-net-input x-net-input--name" id="accNameIn" type="text" maxlength="14" autocomplete="username" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="next" /></label>
-            <label class="x-net-name"><span>Palavra-passe</span><input class="x-net-input x-net-input--name" id="accPassIn" type="password" autocomplete="current-password" enterkeyhint="go" /></label>
+            <label class="x-net-name"><span>Nome</span><input class="x-net-input x-net-input--name" id="accNameIn" type="text" maxlength="14" autocomplete="username" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="next" required /></label>
+            <label class="x-net-name"><span>Palavra-passe</span><input class="x-net-input x-net-input--name" id="accPassIn" type="password" autocomplete="current-password" enterkeyhint="go" minlength="4" maxlength="64" required /></label>
             <p class="x-net-status x-net-err" id="accErr" role="alert"></p>
             <div class="x-net-acts">
-              <button class="x-net-btn x-net-btn--go" id="accGo" type="button">Entrar</button>
+              <button class="x-net-btn x-net-btn--go" id="accGo" type="submit">Entrar</button>
               <button class="x-net-btn" id="accX" type="button">Cancelar</button>
             </div>
-          </div>
+          </form>
           <div class="acc-view" id="accInV" hidden>
             <p class="acc-me x-lb-sh" id="accMeName"></p>
             <p class="x-net-status" id="accMeLvl"></p>
@@ -2366,11 +2371,22 @@
           });
         }
         function accHofClose() { accHofN++; accHof.classList.remove("is-on"); }
+        function accFocusables(box) {
+          return Array.prototype.filter.call(box.querySelectorAll("button, input, select, textarea, a[href], [tabindex]:not([tabindex='-1'])"), function (x) {
+            return !x.disabled && x.getClientRects().length > 0;
+          });
+        }
         [accBox, accHof].forEach(function (b) {
           b.addEventListener("keyup", function (e) { e.stopPropagation(); });
           b.addEventListener("keydown", function (e) {
             e.stopPropagation();
             if (e.key === "Escape") { e.preventDefault(); if (b === accBox) accClose(); else accHofClose(); }
+            else if (e.key === "Tab") {
+              var f = accFocusables(b); if (!f.length) return;
+              var first = f[0], last = f[f.length - 1], at = document.activeElement;
+              if (e.shiftKey && (at === first || !b.contains(at))) { e.preventDefault(); last.focus(); }
+              else if (!e.shiftKey && (at === last || !b.contains(at))) { e.preventDefault(); first.focus(); }
+            }
             else if (e.key === "Enter" && b === accBox && (e.target === accNameIn || e.target === accPassIn)) {
               e.preventDefault();
               if (e.target === accNameIn && !accPassIn.value) { try { accPassIn.focus(); } catch (err) {} } else accSubmit();
@@ -2381,7 +2397,7 @@
         accPill.addEventListener("click", accOpen);
         accTabIn.addEventListener("click", function () { if (!accBusy) accTab("in"); });
         accTabUp.addEventListener("click", function () { if (!accBusy) accTab("up"); });
-        accGoBtn.addEventListener("click", accSubmit);
+        accEl("accOutV").addEventListener("submit", function (e) { e.preventDefault(); accSubmit(); });
         accEl("accX").addEventListener("click", accClose);
         accEl("accX2").addEventListener("click", accClose);
         accEl("accBg").addEventListener("click", accClose);
@@ -6102,7 +6118,10 @@
           pwaToastEl.textContent = t; pwaToastEl.classList.add("is-on");
           clearTimeout(pwaToastT); pwaToastT = setTimeout(function () { pwaToastEl.classList.remove("is-on"); }, 1800);
         }
-        function pwaIosSet(on) { pwaIos.classList.toggle("is-on", on); }
+        function pwaIosSet(on) {
+          pwaIos.classList.toggle("is-on", on);
+          if (on) setTimeout(function () { try { document.getElementById("pwaIosX").focus(); } catch (e) {} }, 60);
+        }
         if (pwaLobby) {
           addEventListener("resize", pwaPlace);
           if (window.ResizeObserver && pwaHelp) new ResizeObserver(pwaPlace).observe(pwaHelp);
@@ -6141,6 +6160,14 @@
         document.addEventListener("keydown", function (e) {
           if (!pwaIos.classList.contains("is-on")) return;
           if (e.key === "Escape") pwaIosSet(false);
+          else if (e.key === "Tab" && typeof accFocusables === "function") {
+            var f = accFocusables(pwaIos);
+            if (f.length) {
+              var first = f[0], last = f[f.length - 1], at = document.activeElement;
+              if (e.shiftKey && (at === first || !pwaIos.contains(at))) { e.preventDefault(); last.focus(); }
+              else if (!e.shiftKey && (at === last || !pwaIos.contains(at))) { e.preventDefault(); first.focus(); }
+            }
+          }
           e.stopPropagation();
         }, true);
       })();
