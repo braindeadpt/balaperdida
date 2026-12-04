@@ -878,10 +878,26 @@
       .x-lobby.is-busy .x-net-more { display: none; }
       .x-net-row[hidden] { display: none; }
       @media (min-height: 481px) {
-        .x-lb-play { width: 300px; gap: 10px; }
+        .x-lb-play { width: min(320px, calc(100vw - 32px)); gap: 10px; }
         .x-lb-go { min-height: 72px; font-size: 32px; }
       }
+      /* telemóvel: os chips secundários ficam só com o ícone — o texto continua
+         no DOM (leitores de ecrã e nomes acessíveis), mas deixa de partir em
+         duas linhas e de tapar a cena 3D. */
+      @media (max-width: 480px) and (min-height: 481px) {
+        .x-lobby .x-lb-helpbtn { box-sizing: border-box; width: var(--tap); min-width: var(--tap); height: var(--tap);
+          top: calc(var(--x-top-h) + 72px); left: max(14px, env(safe-area-inset-left));
+          padding: 0; gap: 0; font-size: 0; border-radius: 50%; }
+        .x-lobby .x-lb-helpbtn__ico { width: 24px; height: 24px; flex-basis: 24px; font-size: 13px; }
+        .x-lobby #mapBtnTxt { display: none; }
+        /* fila única: ajuda, instalar (se existir) e mapa, lado a lado */
+        .x-lobby .pwa-btn { left: calc(max(14px, env(safe-area-inset-left)) + 52px); }
+        .x-lobby .x-map-btn { left: calc(max(14px, env(safe-area-inset-left)) + 52px); }
+        .x-lobby .pwa-btn:not([hidden]) ~ .x-map-btn { left: calc(max(14px, env(safe-area-inset-left)) + 104px); }
+        .x-lobby .x-map-btn, .x-lobby .pwa-btn:not([hidden]) ~ .x-map-btn { top: calc(var(--x-top-h) + 72px); }
+      }
       /* ---- primeira visita: explica o jogo antes de pedir uma acção ---- */
+      dialog.x-onb, dialog.x-onb * { box-sizing: border-box; }
       dialog.x-onb { position: fixed; inset: 0; margin: auto; width: min(430px, calc(100vw - 28px)); max-height: calc(100dvh - 28px);
         overflow: auto; padding: 20px 20px 16px; border: 4px solid #1b0f45; border-radius: 22px;
         background: linear-gradient(180deg, #3b2196, #22126a); color: #fff; font-family: var(--sans); font-size: 15px; font-weight: 600;
@@ -6275,9 +6291,24 @@
         }
         var onb = document.getElementById("onb");
         if (!onb) return;
-        var KEY = "bpOnb", seen = false;
-        try { seen = localStorage.getItem(KEY) === "1"; } catch (e) {}
+        var KEY = "bpOnb";
+        // O jogo grava bpProf logo no arranque (lvl 1, 0 XP, 500 moedas), por isso
+        // "tem bpProf" não serve para distinguir quem é novo: conta como veterano
+        // quem tem progresso a sério, sessão iniciada ou mapa escolhido.
+        var isVeteran = function () {
+          try {
+            if (localStorage.getItem("bpTok") || localStorage.getItem("bpMap")) return true;
+            var raw = localStorage.getItem("bpProf");
+            if (!raw) return false;
+            var p = JSON.parse(raw).p || {}, st = p.stats || {};
+            return (Number(p.lvl) || 1) > 1 || (Number(p.xp) || 0) > 0 || (Number(p.coins) || 500) !== 500 ||
+              (Number(st.matches) || 0) > 0 || (Number(st.kills) || 0) > 0 || (p.eq && p.eq !== "padrao");
+          } catch (e) { return false; }
+        };
+        var seen = false;
+        try { seen = localStorage.getItem(KEY) === "1" || isVeteran(); } catch (e) {}
         var mark = function () { try { localStorage.setItem(KEY, "1"); } catch (e) {} };
+        if (seen) mark();
         var close = function () { mark(); if (onb.open) onb.close(); else onb.removeAttribute("open"); };
         if (!seen) {
           if (typeof onb.showModal === "function") { try { onb.showModal(); } catch (e) { onb.setAttribute("open", ""); } }
