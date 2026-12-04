@@ -925,14 +925,12 @@
       /* painéis modais: width já inclui padding/bordas; sem isto saíam alguns
          pixels fora do viewport em retrato estreito */
       .x-lb-panel { box-sizing: border-box; }
-      /* telemóvel deitado muito baixo (568x320): cinco controlos de 44px na
-         coluna esquerda só cabem com folgas de 6px. A barra de topo também fica
-         compacta para o nome do jogador não virar "J...". */
+      /* telemóvel deitado muito baixo (568x320): em vez de uma coluna de
+         botões espalhados, a navegação vira uma doca discreta no canto inferior
+         esquerdo. Só ficam navegação, Hall da Fama, Desafios e Ajuda; instalar,
+         mapa, novidades e dança saem deste tamanho para não taparem a cena. */
       @media (orientation: landscape) and (max-height: 360px) {
         .x-lobby { --rt: calc(var(--st) + 54px); --rw: 110px; }
-        .x-lb-tabs { gap: 6px; }
-        .x-lobby .x-ch, .x-lobby .x-ch.is-open { top: calc(var(--rt) + 150px); }
-        .x-lb-helpbtn { top: calc(var(--rt) + 200px); }
         .x-lb-logo { font-size: 18px; }
         .x-lb-me { gap: 6px; }
         .x-lb-name { font-size: 14px; padding-left: 6px; padding-right: 6px; }
@@ -941,6 +939,35 @@
         .x-lb-xpn { display: none; }
         .x-lb-coins { padding: 6px 8px; }
         .x-lobby .acc-pill { max-width: 76px; padding: 0 8px; }
+
+        .x-lb-tabs { position: fixed; left: var(--sl); bottom: var(--sb); top: auto; z-index: 5;
+          width: auto; flex-direction: row; gap: 4px; }
+        .x-lb-tabs button, .x-lobby .x-lb-tabs #lbHofTab {
+          position: static; width: var(--tap); min-width: var(--tap); height: var(--tap); min-height: var(--tap);
+          padding: 0; gap: 0; justify-content: center; border-radius: 50%; font-size: 0;
+        }
+        .x-lb-tabs button::before, .x-lobby .x-lb-tabs #lbHofTab::before { margin-right: 0; font-size: 7px; font-weight: 900; letter-spacing: -.04em; }
+        #lbTab::before { content: "INÍCIO"; }
+        #lbLockTab::before { content: "CACIFO"; }
+        #lbShopTab::before { content: "LOJA"; }
+        #lbHofTab::before { content: "TOP"; }
+
+        .x-lobby .x-ch, .x-lobby .x-ch.is-open { position: fixed; left: calc(var(--sl) + 196px); top: auto; bottom: var(--sb); z-index: 5;
+          width: var(--tap); height: var(--tap); }
+        .x-lobby .x-ch .x-side__tg { width: var(--tap); height: var(--tap); min-height: var(--tap); padding: 0; justify-content: center; border-radius: 50%; }
+        .x-ch .x-side__tg::before { content: "METAS"; font-size: 7px; font-weight: 900; letter-spacing: -.04em; }
+        .x-ch .x-side__tg .x-side__ico { display: none; }
+        .x-ch .x-side__tg .x-side__t { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+        .x-ch .x-side__tg b { top: -6px; right: -6px; }
+        .x-ch .x-side__body { left: 0; top: auto; bottom: calc(100% + 8px); width: 224px;
+          max-height: calc(100dvh - var(--x-top-h) - var(--tap) - var(--sb) - 32px); }
+
+        .x-lobby .x-lb-helpbtn { position: fixed; left: calc(var(--sl) + 248px); top: auto; bottom: var(--sb); z-index: 5;
+          width: var(--tap); min-width: var(--tap); height: var(--tap); min-height: var(--tap); padding: 0; gap: 0; border-radius: 50%; font-size: 0; }
+        .x-lobby .x-lb-helpbtn__ico { flex-basis: 24px; width: 24px; height: 24px; font-size: 13px; }
+
+        .x-lobby .x-nw, .x-lobby .x-map-btn, .x-lobby .pwa-btn, .x-lb-emo { display: none !important; }
+        .x-lobby.is-shop .x-sp { bottom: calc(var(--sb) + var(--tap) + 8px); }
       }
       /* a 260-400px de altura em ecrãs estreitos o cabeçalho não cabia: a barra
          de XP e o rótulo "XP 0/100" saem (o nível continua lá) e o nome e o
