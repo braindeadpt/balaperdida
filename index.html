@@ -925,14 +925,12 @@
       /* painéis modais: width já inclui padding/bordas; sem isto saíam alguns
          pixels fora do viewport em retrato estreito */
       .x-lb-panel { box-sizing: border-box; }
-      /* telemóvel deitado muito baixo (568x320): cinco controlos de 44px na
-         coluna esquerda só cabem com folgas de 6px. A barra de topo também fica
-         compacta para o nome do jogador não virar "J...". */
+      /* telemóvel deitado muito baixo (568x320): em vez de uma coluna de
+         botões espalhados, a navegação vira uma doca discreta no canto inferior
+         esquerdo. Novidades e dança saem deste tamanho; Mapa e Instalar ficam,
+         encostados à coluna da esquerda por cima da doca (ver abaixo). */
       @media (orientation: landscape) and (max-height: 360px) {
         .x-lobby { --rt: calc(var(--st) + 54px); --rw: 110px; }
-        .x-lb-tabs { gap: 6px; }
-        .x-lobby .x-ch, .x-lobby .x-ch.is-open { top: calc(var(--rt) + 150px); }
-        .x-lb-helpbtn { top: calc(var(--rt) + 200px); }
         .x-lb-logo { font-size: 18px; }
         .x-lb-me { gap: 6px; }
         .x-lb-name { font-size: 14px; padding-left: 6px; padding-right: 6px; }
@@ -941,6 +939,76 @@
         .x-lb-xpn { display: none; }
         .x-lb-coins { padding: 6px 8px; }
         .x-lobby .acc-pill { max-width: 76px; padding: 0 8px; }
+
+        .x-lb-tabs { position: fixed; left: var(--sl); bottom: var(--sb); top: auto; z-index: 5;
+          box-sizing: border-box; width: 192px; flex-direction: row; gap: 0; overflow: hidden;
+          background: rgba(27,15,69,.82); border: 2px solid rgba(255,255,255,.25); border-radius: 14px; }
+        .x-lb-tabs button, .x-lobby .x-lb-tabs #lbHofTab {
+          position: static; flex: 1 1 0; width: auto; min-width: 0; height: var(--tap); min-height: var(--tap);
+          padding: 0; gap: 0; justify-content: center; border: 0; border-radius: 0; box-shadow: none; font-size: 0;
+        }
+        .x-lb-tabs button + button { border-left: 1px solid rgba(255,255,255,.18); }
+        .x-lb-tabs button::before, .x-lobby .x-lb-tabs #lbHofTab::before { margin-right: 0; font-size: 8px; font-weight: 900; letter-spacing: -.04em; }
+        #lbTab::before { content: "LOBBY"; }
+        #lbLockTab::before { content: "CACIFO"; }
+        #lbShopTab::before { content: "LOJA"; }
+        #lbHofTab::before { content: "HALL"; }
+
+        .x-lobby .x-ch, .x-lobby .x-ch.is-open { position: fixed; left: calc(var(--sl) + 200px); top: auto; bottom: var(--sb); z-index: 5;
+          width: 52px; height: var(--tap); }
+        .x-lobby .x-ch .x-side__tg { width: 52px; height: var(--tap); min-height: var(--tap); padding: 0; flex-direction: column; gap: 1px;
+          justify-content: center; border-radius: 14px 0 0 14px; border-right: 0; }
+        .x-ch .x-side__tg::before { content: "METAS"; font-size: 8px; line-height: 1; font-weight: 900; letter-spacing: -.04em; }
+        .x-ch .x-side__tg .x-side__ico { display: none; }
+        .x-ch .x-side__tg .x-side__t { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+        .x-ch .x-side__tg b { position: static; min-width: 0; padding: 0; border: 0; background: transparent; color: #ffd23f; font-size: 9px; line-height: 1; }
+        .x-ch .x-side__body { left: 0; top: auto; bottom: calc(100% + 8px); width: 224px;
+          max-height: calc(100dvh - var(--x-top-h) - var(--tap) - var(--sb) - 32px); }
+
+        .x-lobby .x-lb-helpbtn { position: fixed; left: calc(var(--sl) + 252px); top: auto; bottom: var(--sb); z-index: 5;
+          width: var(--tap); min-width: var(--tap); height: var(--tap); min-height: var(--tap); padding: 0; gap: 0;
+          border-radius: 0 14px 14px 0; border-left-color: rgba(255,255,255,.18); font-size: 0; }
+        .x-lobby .x-lb-helpbtn__ico { flex-basis: 24px; width: 24px; height: 24px; font-size: 13px; }
+
+        .x-lobby .x-nw, .x-lb-emo { display: none !important; }
+        .x-lobby.is-shop .x-sp { bottom: calc(var(--sb) + var(--tap) + 8px); }
+
+        /* Mapa e Instalar não desaparecem: eram pílulas de 110px a flutuar por
+           cima dos soldados, passam a dois ícones de 44px encostados à coluna
+           da esquerda, empilhados por cima da doca. O rótulo fica no DOM como
+           nome acessível (font-size 0), tal como nas células da doca. */
+        .x-lobby .x-lb-helpbtn.x-map-btn, .x-lobby .x-lb-helpbtn.pwa-btn,
+        .x-lobby .pwa-btn:not([hidden]) ~ .x-map-btn {
+          box-sizing: border-box; left: var(--sl); top: auto; width: var(--tap); min-width: var(--tap);
+          height: var(--tap); min-height: var(--tap); padding: 0; gap: 0; font-size: 0; border-radius: 50%; }
+        .x-lobby .x-lb-helpbtn.x-map-btn,
+        .x-lobby .pwa-btn:not([hidden]) ~ .x-map-btn { bottom: calc(var(--sb) + var(--tap) + 8px); }
+        .x-lobby .x-lb-helpbtn.pwa-btn { bottom: calc(var(--sb) + var(--tap) * 2 + 16px); }
+        .x-lobby .x-map-btn .x-lb-helpbtn__ico,
+        .x-lobby .pwa-btn .x-lb-helpbtn__ico { flex-basis: 24px; width: 24px; height: 24px; font-size: 13px; }
+
+        /* neste tamanho o palco é o conteúdo principal: o cartão de modo sai e
+           o multijogador vira uma ligação discreta, deixando só o JOGAR grande */
+        .x-lobby .x-lb-mode { display: none; }
+        .x-lobby .x-net-more { min-height: 30px; padding: 0 6px; border: 0; background: transparent; color: rgba(255,255,255,.9);
+          font-size: 12px; text-decoration: underline; text-shadow: 0 2px 0 #1b0f45; }
+        .x-lobby .x-net-more[aria-expanded="true"] { background: transparent; color: #ffd23f; border: 0; }
+        .x-lb-play { gap: 5px; }
+        .x-lb-go { min-height: 50px; font-size: 24px; }
+      }
+      /* logo acima do limite da doca (361-400px de altura) o lobby continua a
+         usar a coluna da esquerda: Mapa e Instalar encostam a essa coluna, por
+         baixo do troféu do Hall da Fama, em vez de flutuarem sobre a cena. */
+      @media (orientation: landscape) and (min-height: 361px) and (max-height: 400px) and (max-width: 720px) {
+        .x-lobby .x-lb-helpbtn.x-map-btn, .x-lobby .x-lb-helpbtn.pwa-btn {
+          box-sizing: border-box; width: var(--tap); min-width: var(--tap); height: var(--tap);
+          left: calc(var(--sl) + var(--rw) + 12px); padding: 0; gap: 0; font-size: 0; border-radius: 50%; }
+        .x-lobby .x-lb-helpbtn.x-map-btn { top: calc(var(--rt) + 50px); }
+        .x-lobby .x-lb-helpbtn.pwa-btn { top: calc(var(--rt) + 100px); }
+        .x-lobby .pwa-btn:not([hidden]) ~ .x-map-btn {
+          left: calc(var(--sl) + var(--rw) + 12px); top: calc(var(--rt) + 50px); }
+        .x-lobby .x-map-btn .x-lb-helpbtn__ico, .x-lobby .pwa-btn .x-lb-helpbtn__ico {
+          width: 24px; height: 24px; flex-basis: 24px; font-size: 13px; }
       }
       /* a 260-400px de altura em ecrãs estreitos o cabeçalho não cabia: a barra
          de XP e o rótulo "XP 0/100" saem (o nível continua lá) e o nome e o
